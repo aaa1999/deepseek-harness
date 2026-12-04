@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-web-capture",
   "description": "Browser relay that files companion-extension webpage snapshots into the PDF reader shelf; ships the companion MV3 extension under extension/",
-  "version": "0.2.2-rc.2",
+  "version": "0.2.3-alpha.3",
   "publishConfig": {
     "access": "public"
   },

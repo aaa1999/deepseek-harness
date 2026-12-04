@@ -38,9 +38,9 @@ Status: proposed
 2. **识别复用现有 SenseVoice**：每个语音段调用现有 `speech.transcribe` Remote（base64 一次性）。识别延迟对 1–5 秒短段通常 <1 秒；SenseVoice 内部 Silero 会再次精确切分，浏览器端能量 VAD 只需「大概找到说话段」。
 3. **自动提交**：识别文本 `inputActions.insertText()` 后立即 `inputActions.submit()`。识别本身仍不写 Session 音频事件，只有提交的普通文本进入模型。
 4. **新建 TTS 子系统（镜像 STT 架构）**：
-   - `text-to-speech`：`TextToSpeech` 服务 + `SpeechSynthesizer` provider 注册表，`synthesize(text, options, signal) → WAV bytes`。
-   - `text-to-speech-sherpaonnx`：本地 sherpa-onnx `OfflineTts` provider，默认模型 `vits-melo-tts-zh_en`（中英双语，GitHub Releases 已验证可达，压缩包 167 MB），复用 SenseVoice 的 worker 子进程模式与下载/准备机制（下载源、校验、进度）。
-   - `api-text-to-speech`：认证 Remote，`synthesize` 返回 base64 WAV。
+   - `voice-synthesis`：`VoiceSynthesis` 服务 + `VoiceSynthesizer` provider 注册表，`synthesize(text, options, signal) → WAV bytes`。
+   - `voice-synthesis-sherpaonnx`：本地 sherpa-onnx `OfflineTts` provider，默认模型 `vits-melo-tts-zh_en`（中英双语，GitHub Releases 已验证可达，压缩包 167 MB），复用 SenseVoice 的 worker 子进程模式与下载/准备机制（下载源、校验、进度）。
+   - `api-voice-synthesis`：认证 Remote，`synthesize` 返回 base64 WAV。
    - 浏览器播放：`AudioContext.decodeAudioData` 播放返回的 WAV；播放器持有 AbortController，可立即停止。
 5. **打断（barge-in）**：VAD 检测到用户开始说话时：停止正在播放的音频；取消未完成的 TTS 请求；若 Agent turn 仍活跃则调用 `session.cancel()` 取消生成，让用户的新输入能立即提交。
 6. **通话状态机（客户端）**：`idle → listening → transcribing → thinking → speaking → idle`；打断把任意状态拉回 `listening`。状态仅驱动 UI 与播放，不进入 Session。
@@ -63,15 +63,15 @@ Status: proposed
 
 ## 包结构（新增，均在 `packages/experimental/`）
 
-- `text-to-speech` — 服务定义与类型
-- `text-to-speech-sherpaonnx` — 本地 sherpa-onnx TTS provider、worker、下载准备
-- `api-text-to-speech` — 认证 Remote
+- `voice-synthesis` — 服务定义与类型
+- `voice-synthesis-sherpaonnx` — 本地 sherpa-onnx TTS provider、worker、下载准备
+- `api-voice-synthesis` — 认证 Remote
 - `client-ui-voice-chat` — 持续拾音、能量 VAD、播放器、通话状态机与 UI
 - `voice-chat-bundle` — 组合 bundle（可选、默认禁用）
 
 ## 计划
 
-1. `text-to-speech` 服务 + `text-to-speech-sherpaonnx` provider（worker 子进程、vits-melo 资产下载/校验/准备）+ `api-text-to-speech` Remote + 单测。
+1. `voice-synthesis` 服务 + `voice-synthesis-sherpaonnx` provider（worker 子进程、vits-melo 资产下载/校验/准备）+ `api-voice-synthesis` Remote + 单测。
 2. 浏览器持续拾音 + 能量 VAD 断句 + WAV 播放器。
 3. 通话状态机：自动提交、打断（停播 + 取消 TTS + `session.cancel`）。
 4. 通话 UI + `voice-chat-bundle` + 插件设置/准备引导。

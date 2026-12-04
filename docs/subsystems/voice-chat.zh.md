@@ -6,7 +6,7 @@
 
 ## 合成链
 
-[语音合成服务定义](../../packages/experimental/text-to-speech/README.zh.md)镜像语音识别注册表：命名的 `SpeechSynthesizer` provider 注册 `SynthesisProviderInfo`（显示名、处理位置、接受的语言提示、下载源），`resolve()` 与转写一样固定一个 provider 实例。`synthesize(text, signal)` 运行所选 provider 而不激活 Agent；缺失的 provider 与不支持的语言显式失败，不存在把文字发往别处的回退。
+[语音合成服务定义](../../packages/experimental/voice-synthesis/README.zh.md)镜像语音识别注册表：命名的 `VoiceSynthesizer` provider 注册 `VoiceSynthesisProviderInfo`（显示名、处理位置、接受的语言提示、下载源），`resolve()` 与转写一样固定一个 provider 实例。`synthesize(text, signal)` 运行所选 provider 而不激活 Agent；缺失的 provider 与不支持的语言显式失败，不存在把文字发往别处的回退。
 
 [vits-melo provider](../../packages/experimental/voice-synthesis-sherpaonnx/README.zh.md) 在受管子进程中加载 sherpa-onnx `OfflineTts`，使用与 SenseVoice worker 相同的 loopback HTTP + 进程内 token 协议。worker 在模型加载完成后发布就绪，处理 JSON 请求（`{ text, language }`），应答 `{ audio: base64, audioSeconds, synthesisSeconds }`。准备过程以同一套 Asset 机制（name/url/sha256/bytes、多源探测、原子发布、进度上报）下载并校验固定版本的模型、词典与词表资产，并共享 `check → model → verify → load` 的步骤界面。
 

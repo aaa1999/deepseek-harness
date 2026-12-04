@@ -419,6 +419,7 @@
   color: inherit;
 }
 
+/* css-selector-gate: A custom highlight pseudo-element is matched by its registered highlight name; no element exists to carry a class or data attribute. */
 ::highlight(epub-reader-note) {
   background: color-mix(in srgb, var(--dsw-alias-bg-document-selection, rgba(0, 0, 255, 0.25)) 55%, transparent);
   text-decoration: underline;

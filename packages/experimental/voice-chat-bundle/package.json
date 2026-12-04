@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-voice-chat-bundle",
   "description": "Experimental voice chat with local SenseVoice recognition and vits-melo synthesis; downloads its models on first use",
-  "version": "0.2.2-rc.2",
+  "version": "0.2.3-alpha.3",
   "icon": "./icon.svg",
   "publishConfig": {
     "access": "public"

@@ -232,7 +232,7 @@ const packageFileExtras: Readonly<Record<string, readonly string[]>> = {
   // The DingTalk entry skill travels with the package; the plugin copies it beside the downloaded guides.
   '@deepseek-ai/dsh-dingtalk': ['skills'],
   '@deepseek-ai/dsh-experimental-speech-to-text-sensevoice': ['runtime/assets.json'],
-  '@deepseek-ai/dsh-text-to-speech-sherpaonnx': ['runtime/assets.json'],
+  '@deepseek-ai/dsh-voice-synthesis-sherpaonnx': ['runtime/assets.json'],
   // Node profile configuration and process bootstraps have separate bundles.
   '@deepseek-ai/dsh-ptc-runtime-node': ['lib/configuration.js', 'lib/process.js', 'lib/persistent-process.js'],
   // The Inspector owns a Worker and a mirrored frontend outside package export paths.

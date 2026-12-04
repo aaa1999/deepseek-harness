@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-session-node",
-  "version": "0.2.2-rc.2",
+  "version": "0.2.3-alpha.3",
   "description": "Save a session's history node under a project and fork a new session from it — a global DeepSeek Harness plugin",
   "type": "module",
   "main": "lib/index.js",

@@ -38,9 +38,9 @@ Two phases. Phase 1 closes the loop (already near-realtime in feel: finish a sen
 2. **Recognition reuses SenseVoice**: each spoken segment calls the existing `speech.transcribe` Remote (one-shot base64). Recognition latency for 1–5 s segments is usually < 1 s; SenseVoice's internal Silero segments again precisely, so the browser energy VAD only needs to find the speaking region approximately.
 3. **Auto-submit**: recognized text goes through `inputActions.insertText()` and then `inputActions.submit()` immediately. Recognition still writes no Session audio event; only the submitted plain text reaches the model.
 4. **New TTS subsystem (mirroring the STT architecture)**:
-   - `text-to-speech`: a `TextToSpeech` service and `SpeechSynthesizer` provider registry, `synthesize(text, options, signal) → WAV bytes`.
-   - `text-to-speech-sherpaonnx`: a local sherpa-onnx `OfflineTts` provider whose default model is `vits-melo-tts-zh_en` (Chinese-English bilingual; GitHub Releases verified reachable, 167 MB archive), reusing the SenseVoice worker subprocess pattern and download/prepare mechanism (sources, verification, progress).
-   - `api-text-to-speech`: authenticated Remote; `synthesize` returns base64 WAV.
+   - `voice-synthesis`: a `VoiceSynthesis` service and `VoiceSynthesizer` provider registry, `synthesize(text, options, signal) → WAV bytes`.
+   - `voice-synthesis-sherpaonnx`: a local sherpa-onnx `OfflineTts` provider whose default model is `vits-melo-tts-zh_en` (Chinese-English bilingual; GitHub Releases verified reachable, 167 MB archive), reusing the SenseVoice worker subprocess pattern and download/prepare mechanism (sources, verification, progress).
+   - `api-voice-synthesis`: authenticated Remote; `synthesize` returns base64 WAV.
    - Browser playback: `AudioContext.decodeAudioData` plays the returned WAV; the player owns an AbortController and stops immediately.
 5. **Interruption (barge-in)**: when the VAD detects the user starting to speak: stop the playing audio; cancel the outstanding TTS request; if an Agent turn is still active, call `session.cancel()` so the user's new input can be submitted immediately.
 6. **Conversation state machine (client)**: `idle → listening → transcribing → thinking → speaking → idle`; interruption pulls any state back to `listening`. State only drives UI and playback; nothing enters the Session.
@@ -63,15 +63,15 @@ Two phases. Phase 1 closes the loop (already near-realtime in feel: finish a sen
 
 ## Package layout (new, all under `packages/experimental/`)
 
-- `text-to-speech` — service definition and types
-- `text-to-speech-sherpaonnx` — local sherpa-onnx TTS provider, worker, download/prepare
-- `api-text-to-speech` — authenticated Remote
+- `voice-synthesis` — service definition and types
+- `voice-synthesis-sherpaonnx` — local sherpa-onnx TTS provider, worker, download/prepare
+- `api-voice-synthesis` — authenticated Remote
 - `client-ui-voice-chat` — continuous capture, energy VAD, player, conversation state machine and UI
 - `voice-chat-bundle` — composition bundle (optional, disabled by default)
 
 ## Plan
 
-1. `text-to-speech` service + `text-to-speech-sherpaonnx` provider (worker subprocess, vits-melo asset download/verify/prepare) + `api-text-to-speech` Remote + unit tests.
+1. `voice-synthesis` service + `voice-synthesis-sherpaonnx` provider (worker subprocess, vits-melo asset download/verify/prepare) + `api-voice-synthesis` Remote + unit tests.
 2. Browser continuous capture + energy VAD endpointing + WAV player.
 3. Conversation state machine: auto-submit, interruption (stop playback + cancel TTS + `session.cancel`).
 4. Voice-chat UI + `voice-chat-bundle` + plugin settings/preparation guidance.
