@@ -1,5 +1,5 @@
 /** Slot and menu faces shared by the EPUB reader client modules. */
-import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ContextMenuTarget, MenuPoint } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { ExplainKind } from '@deepseek-ai/dsh-epub-reader/types'
 import type { EpubReaderState } from './controller.ts'

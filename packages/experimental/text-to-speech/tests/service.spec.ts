@@ -1,198 +1,218 @@
-/** Provider routing, cancellation, and fiber-owned registration lifetimes. */
+/** Registration lifetime, availability observation, explicit routing, the voice preference, and stream ownership of the registry. */
 import { Context } from '@deepseek-ai/cordis'
-import z from '@deepseek-ai/schemastery'
-import { describe, expect, it, vi } from 'vitest'
-import TextToSpeech from '../src/index.ts'
-import type { SpeechSynthesizer, SynthesisOutput, SynthesisPreparationState, SynthesisProviderId } from '../src/types.ts'
+import { expect, it, onTestFinished, vi } from 'vitest'
+import TextToSpeech, { SpeechSynthesisError } from '../src/index.ts'
+import type { SynthesisAvailability, SynthesisProvider, SynthesisProviderId, SynthesisSnapshot } from '../src/types.ts'
 import { liveConfig } from '../../../settings/settings/tests/live-config.ts'
 
-const result: SynthesisOutput = { audio: new Uint8Array([1, 2]), audioSeconds: 1, synthesisSeconds: 0.1 }
-const text = '你好'
-const input = new AbortController().signal
-function provider(id: string, synthesize: SpeechSynthesizer['synthesize'] = async () => result): SpeechSynthesizer {
-  return { info: { id: id as SynthesisProviderId, name: id, location: 'host-local', languages: ['auto', 'zh', 'en'] }, synthesize }
+const id = 'tone' as SynthesisProviderId
+const bytes = (text: string): Uint8Array => new TextEncoder().encode(text)
+const never = new AbortController().signal
+
+function provider(overrides: Partial<SynthesisProvider> = {}): SynthesisProvider {
+  return {
+    info: {
+      id, name: 'Tone', location: 'host-local', audio: { encoding: 'pcm-s16le', sampleRate: 8000 }, maxCharacters: 10,
+      voices: ['low', 'high'],
+    },
+    async* synthesize(input) { yield bytes(input.text) },
+    ...overrides,
+  }
+}
+
+async function registry(defaultProvider: string = id) {
+  const ctx = new Context()
+  onTestFinished(() => ctx.fiber.dispose())
+  const fiber = ctx.plugin(TextToSpeech, { defaultProvider })
+  await fiber
+  return { ctx, fiber, tts: ctx.get('textToSpeech')! }
 }
 
 /** Mount the service behind Loader with a settings stub that writes patches back into its live entry config. */
-async function mounted(ctx: Context, config: object) {
+async function mounted(config: object) {
+  const ctx = new Context()
+  onTestFinished(() => ctx.fiber.dispose())
   const live = await liveConfig(ctx, TextToSpeech, config)
   const writes: object[] = []
   ctx.provide('settings', { update: async (_entry: string, patch: Record<string, unknown>) => { writes.push(patch); await live.update(patch) } } as never)
-  return { synthesis: ctx.get('textToSpeech')!, writes, live }
+  return { tts: ctx.get('textToSpeech')!, writes }
 }
 
-it('shares Host preparation across observers and does not cancel work when observation ends', async () => {
-  const ctx = new Context(), base = ctx.plugin(TextToSpeech, { defaultProvider: 'vits-melo-local', language: 'auto' })
-  await base
-  try {
-    const service = ctx.get('textToSpeech')!, id = 'local' as SynthesisProviderId
-    let state: SynthesisPreparationState = { phase: 'unprepared' }, notify = (): void => {}
-    const prepare = vi.fn(), cancel = vi.fn(async () => {}), unsubscribe = vi.fn()
-    const remove = service.register({ ...provider(id), preparation: {
-      snapshot: () => state, prepare, cancel, subscribe: (listener) => { notify = listener; return unsubscribe },
-    } })
-    const lifetime = new AbortController(), stream = service.follow(lifetime.signal)[Symbol.asyncIterator]()
-    expect((await stream.next()).value).toMatchObject({ providers: [{ id, preparation: { phase: 'unprepared' } }] })
-    service.prepare(id)
-    expect(prepare).toHaveBeenCalledOnce()
-    service.prepare(id, { downloadSource: 'https://mirror.example' })
-    expect(prepare).toHaveBeenLastCalledWith({ downloadSource: 'https://mirror.example' })
-    const next = stream.next()
-    state = { phase: 'downloading', resource: 'model', completedBytes: 638, totalBytes: 936 }; notify()
-    expect((await next).value).toMatchObject({ providers: [{ preparation: state }] })
-    lifetime.abort()
-    expect((await stream.next()).done).toBe(true)
-    expect(cancel).not.toHaveBeenCalled()
-    await service.cancelPreparation(id)
-    expect(cancel).toHaveBeenCalledOnce()
-    await remove()
-    expect(unsubscribe).toHaveBeenCalledOnce()
-    expect(() => { service.prepare(id) }).toThrow('unavailable')
-    await expect(service.cancelPreparation(id)).rejects.toThrow('unavailable')
-    await expect(service.follow(lifetime.signal)[Symbol.asyncIterator]().next()).rejects.toThrow()
-  } finally { await base.dispose() }
+async function collect(audio: AsyncIterable<Uint8Array>): Promise<string> {
+  const chunks: Uint8Array[] = []
+  for await (const chunk of audio) chunks.push(chunk)
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+it('registers a provider once, reports it ready by default, and withdraws it idempotently', async () => {
+  const { tts } = await registry()
+  expect(tts.snapshot()).toEqual({ providers: [], selected: id })
+  const dispose = tts.register(provider())
+  expect(tts.snapshot().providers).toEqual([{ ...provider().info, availability: { phase: 'ready' }, voice: 'low' }])
+  expect(() => tts.register(provider())).toThrow('Speech synthesis provider already registered: tone')
+  const voiceless = provider({ info: { ...provider().info, id: 'mute' as SynthesisProviderId, voices: [] } })
+  expect(() => tts.register(voiceless)).toThrow('Speech synthesis provider lists no voice: mute')
+  await dispose()
+  await dispose()
+  expect(tts.snapshot().providers).toEqual([])
 })
 
-it('persists explicit provider and language changes through the profile and publishes them with readiness', async () => {
-  const ctx = new Context()
-  try {
-    const { synthesis, writes } = await mounted(ctx, { defaultProvider: 'vits-melo-local', language: 'auto' })
-    synthesis.register(provider('vits-melo-local')); synthesis.register(provider('cloud'))
-    const stream = synthesis.follow(new AbortController().signal)[Symbol.asyncIterator]()
-    expect((await stream.next()).value).toMatchObject({ selection: { providerId: 'vits-melo-local', language: 'auto' } })
-    const next = stream.next()
-    await synthesis.configure({ providerId: 'cloud' as SynthesisProviderId })
-    expect((await next).value).toMatchObject({ selection: { providerId: 'cloud', language: 'auto' } })
-    await synthesis.configure({ language: 'en' })
-    expect(synthesis.snapshot().selection).toEqual({ providerId: 'cloud', language: 'en' })
-    expect(synthesis.resolve({ text })).toMatchObject({ provider: { info: { id: 'cloud' } }, language: 'en' })
-    expect(writes).toEqual([{ defaultProvider: 'cloud' }, { language: 'en' }])
-    await expect(synthesis.configure({ providerId: 'missing' as SynthesisProviderId })).rejects.toThrow('unavailable')
-    await expect(synthesis.configure({ language: '' })).rejects.toThrow()
-    expect(synthesis.snapshot().selection).toEqual({ providerId: 'cloud', language: 'en' })
-  } finally { await ctx.fiber.dispose() }
+it('publishes provider-owned availability to followers and delivers only the latest snapshot to a slow one', async () => {
+  const { tts } = await registry()
+  let state: SynthesisAvailability = { phase: 'unavailable', reason: 'sign-in-required' }
+  const listeners = new Set<() => void>()
+  const change = (next: SynthesisAvailability): void => { state = next; for (const listener of listeners) listener() }
+  const stop = new AbortController()
+  const seen: SynthesisSnapshot[] = []
+  const following = (async () => { for await (const snapshot of tts.follow(stop.signal)) seen.push(snapshot) })()
+  await expect.poll(() => seen.length).toBe(1)
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener)
+    return () => { listeners.delete(listener) }
+  }
+  const dispose = tts.register(provider({ availability: { snapshot: () => state, subscribe } }))
+  await expect.poll(() => seen.at(-1)?.providers[0]?.availability).toEqual({ phase: 'unavailable', reason: 'sign-in-required' })
+  const before = seen.length
+  change({ phase: 'failed', message: 'offline' })
+  change({ phase: 'ready' })
+  await expect.poll(() => seen.at(-1)?.providers[0]?.availability).toEqual({ phase: 'ready' })
+  expect(seen.length).toBe(before + 1)
+  await dispose()
+  expect(listeners.size).toBe(0)
+  await expect.poll(() => seen.at(-1)?.providers).toEqual([])
+  stop.abort()
+  await following
+  // An aborted observer never starts.
+  await expect(tts.follow(stop.signal)[Symbol.asyncIterator]().next()).rejects.toThrow()
 })
 
-it('refuses to configure without the settings service or a profile entry', async () => {
-  const ctx = new Context()
-  try {
-    await ctx.plugin(TextToSpeech, { defaultProvider: 'local', language: 'auto' })
-    const synthesis = ctx.get('textToSpeech')!
-    synthesis.register(provider('local'))
-    await expect(synthesis.configure({ language: 'zh' })).rejects.toThrow('settings service')
-    ctx.provide('settings', { update: vi.fn() } as never)
-    await expect(synthesis.configure({ language: 'zh' })).rejects.toThrow('profile entry')
-    expect(synthesis.snapshot().selection).toEqual({ providerId: 'local', language: 'auto' })
-  } finally { await ctx.fiber.dispose() }
+it('resolves the configured provider and refuses a missing provider or a text over its limit', async () => {
+  const { tts } = await registry()
+  const missing = (() => { try { tts.resolve({ text: 'hi' }); return undefined } catch (error) { return error } })()
+  expect(missing).toBeInstanceOf(SpeechSynthesisError)
+  expect(missing).toMatchObject({ name: 'SpeechSynthesisError', code: 'service-unavailable', message: 'Speech synthesis provider is unavailable: tone' })
+  const registered = provider()
+  tts.register(registered)
+  expect(tts.resolve({ text: 'hi' })).toEqual({ provider: registered, text: 'hi', voice: 'low' })
+  expect(() => tts.resolve({ text: 'x'.repeat(11) })).toThrow('Speech synthesis provider tone accepts at most 10 characters, got 11')
 })
 
-it('ends waiting observers and rejects registration after service disposal', async () => {
-  const ctx = new Context(), base = ctx.plugin(TextToSpeech, { defaultProvider: 'vits-melo-local', language: 'auto' })
-  await base
-  const service = ctx.get('textToSpeech')!, stream = service.follow(new AbortController().signal)[Symbol.asyncIterator]()
-  await stream.next()
-  const waiting = stream.next()
-  await base.dispose()
-  expect((await waiting).done).toBe(true)
-  expect(() => service.register(provider('late'))).toThrow('disposed')
+it('streams through exactly the resolved provider and rejects a spec whose registration is gone', async () => {
+  const { tts } = await registry()
+  const dispose = tts.register(provider())
+  const spec = tts.resolve({ text: 'hello' })
+  expect(await collect(tts.synthesize(spec, never))).toBe('hello')
+  const aborted = new AbortController()
+  aborted.abort(new Error('caller left'))
+  expect(() => tts.synthesize(spec, aborted.signal)).toThrow('caller left')
+  await dispose()
+  expect(() => tts.synthesize(spec, never)).toThrow('Resolved speech synthesis provider is no longer registered')
+  tts.register(provider())
+  expect(() => tts.synthesize(spec, never)).toThrow('Resolved speech synthesis provider is no longer registered')
 })
 
-describe('synthesis providers', () => {
-  it('resolves composition defaults and explicit provider choices without fallback', async () => {
-    const ctx = new Context()
-    const base = ctx.plugin(TextToSpeech, { defaultProvider: 'local', language: 'zh' })
-    await base
-    const service = ctx.get('textToSpeech')!
-    const a = provider('local'), b = provider('cloud')
-    const removeA = service.register(a), removeB = service.register(b)
-    expect(service.listProviders()).toEqual([a.info, b.info])
-    const spec = service.resolve({ text })
-    expect(spec).toEqual({ text, language: 'zh', provider: a })
-    expect(service.resolve({ text, providerId: b.info.id, language: 'en' })).toEqual({ text, language: 'en', provider: b })
-    expect(await service.synthesize(spec, input)).toEqual(result)
-    expect(() => service.register(a)).toThrow('already registered')
-    expect(() => service.resolve({ text, providerId: 'missing' as SynthesisProviderId })).toThrow('unavailable')
-    await removeA(); await removeA()
-    await expect(service.synthesize(spec, input)).rejects.toThrow('no longer registered')
-    await removeB(); await base.dispose()
-  })
-
-  it('withdraws a provider before joining accepted work and keeps a replacement registration', async () => {
-    const ctx = new Context()
-    const base = ctx.plugin(TextToSpeech, { defaultProvider: 'local', language: 'auto' })
-    await base
-    const service = ctx.get('textToSpeech')!
-    let enter!: () => void
-    const entered = new Promise<void>((resolve) => { enter = resolve })
-    const p = provider('local', async (_value, signal) => {
-      enter()
-      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
-      return result
-    })
-    const remove = service.register(p)
-    const operation = service.synthesize(service.resolve({ text }), input)
-    const rejection = expect(operation).rejects.toThrow('unloaded')
-    await entered
-    const removing = remove()
-    expect(service.listProviders()).toEqual([])
-    const next = provider('local')
-    const removeNext = service.register(next)
-    await removing; await rejection; await remove()
-    expect(service.listProviders()).toEqual([next.info])
-    await removeNext(); await base.dispose()
-  })
-
-  it('rejects pre-aborted and withdrawn queued work before the synthesizer starts', async () => {
-    const ctx = new Context()
-    const base = ctx.plugin(TextToSpeech, { defaultProvider: 'local', language: 'auto' })
-    await base
-    const service = ctx.get('textToSpeech')!
-    let calls = 0
-    const remove = service.register(provider('local', async () => { calls++; return result }))
-    const spec = service.resolve({ text })
-    await expect(service.synthesize(spec, AbortSignal.abort(new Error('cancelled')))).rejects.toThrow('cancelled')
-    const run = service.synthesize(spec, input)
-    const rejected = expect(run).rejects.toThrow('unloaded')
-    await remove(); await rejected
-    expect(calls).toBe(0)
-    await base.dispose()
-  })
-
-  it('removes a registration with its contributing fiber', async () => {
-    const ctx = new Context()
-    const base = ctx.plugin(TextToSpeech, { defaultProvider: 'vits-melo-local', language: 'auto' })
-    await base
-    const fiber = ctx.inject(['textToSpeech'], (owner) => {
-      owner.effect(() => owner.textToSpeech.register(provider('vits-melo-local')))
-    })
-    await fiber
-    expect(ctx.get('textToSpeech')!.listProviders()).toHaveLength(1)
-    await fiber.dispose()
-    expect(ctx.get('textToSpeech')!.listProviders()).toEqual([])
-    await base.dispose()
-  })
+it('joins a provider call in flight on withdrawal and rejects later pulls without waiting for an idle stream', async () => {
+  const { tts } = await registry()
+  const release = Promise.withResolvers<undefined>()
+  let aborted = false
+  const dispose = tts.register(provider({
+    async* synthesize(_input, signal) {
+      yield bytes('a')
+      signal.addEventListener('abort', () => { aborted = true })
+      await release.promise
+      signal.throwIfAborted()
+    },
+  }))
+  const idle = tts.synthesize(tts.resolve({ text: 'idle' }), never)[Symbol.asyncIterator]()
+  const stream = tts.synthesize(tts.resolve({ text: 'busy' }), never)[Symbol.asyncIterator]()
+  expect((await stream.next()).value).toEqual(bytes('a'))
+  const pull = stream.next()
+  let withdrawn = false
+  const withdrawing = dispose().then(() => { withdrawn = true })
+  await expect.poll(() => aborted).toBe(true)
+  expect(withdrawn).toBe(false)
+  release.resolve(undefined)
+  await expect(pull).rejects.toThrow('Speech synthesis provider unloaded')
+  await withdrawing
+  await expect(stream.next()).rejects.toThrow('Speech synthesis provider unloaded')
+  await expect(idle.next()).rejects.toThrow('Speech synthesis provider unloaded')
 })
 
-it('rejects unsupported language selections before persistence or synthesis', async () => {
-  const ctx = new Context()
-  try {
-    const { synthesis, writes } = await mounted(ctx, { defaultProvider: 'local', language: 'auto' })
-    const synthesize = vi.fn(async () => result)
-    synthesis.register(provider('local', synthesize))
-    const cloud = provider('cloud', synthesize)
-    synthesis.register({ ...cloud, info: { ...cloud.info, languages: ['fr'] } })
-    await expect(synthesis.configure({ language: 'fr' })).rejects.toThrow('does not support language')
-    await expect(synthesis.configure({ providerId: cloud.info.id })).rejects.toThrow('does not support language')
-    expect(writes).toEqual([])
-    expect(() => synthesis.resolve({ text, language: 'fr' })).toThrow('does not support language')
-    expect(synthesize).not.toHaveBeenCalled()
-    await synthesis.configure({ providerId: cloud.info.id, language: 'fr' })
-    expect(synthesis.resolve({ text })).toMatchObject({ provider: { info: { id: 'cloud', languages: ['fr'] } }, language: 'fr' })
-  } finally { await ctx.fiber.dispose() }
+it('returns the provider stream when the consumer stops early, also for a provider iterator without return', async () => {
+  const { tts } = await registry()
+  let returned = false
+  const dispose = tts.register(provider({
+    async* synthesize() {
+      try { yield bytes('a'); yield bytes('b') } finally { returned = true }
+    },
+  }))
+  for await (const chunk of tts.synthesize(tts.resolve({ text: 'x' }), never)) { expect(chunk).toEqual(bytes('a')); break }
+  expect(returned).toBe(true)
+  await dispose()
+  tts.register(provider({
+    synthesize: () => ({ [Symbol.asyncIterator]: () => ({ next: async () => ({ done: false as const, value: bytes('z') }) }) }),
+  }))
+  const endless = tts.synthesize(tts.resolve({ text: 'x' }), never)[Symbol.asyncIterator]()
+  expect((await endless.next()).value).toEqual(bytes('z'))
+  expect(await endless.return!()).toEqual({ done: true, value: undefined })
 })
 
-it('requires the composition to choose its default provider', () => {
-  expect(() => z.resolve({}, TextToSpeech.Config, {})).toThrow()
-  const resolved = TextToSpeech.Config({ defaultProvider: 'custom', language: 'auto' })
-  expect([resolved.defaultProvider.get(), resolved.language.get()]).toEqual(['custom', 'auto'])
+it('ends followers, withdraws providers, and refuses registration once the service is disposed', async () => {
+  const { tts, fiber } = await registry()
+  const seen: SynthesisSnapshot[] = []
+  const following = (async () => {
+    for await (const snapshot of tts.follow(never)) {
+      seen.push(snapshot)
+      // A change that lands while the follower handles a snapshot is delivered next, without a wait.
+      if (seen.length === 1) tts.register(provider())
+    }
+  })()
+  await expect.poll(() => seen.map(snapshot => snapshot.providers.length)).toEqual([0, 1])
+  await fiber.dispose()
+  await following
+  expect(tts.snapshot().providers).toEqual([])
+  expect(() => tts.register(provider())).toThrow('Speech synthesis service disposed')
+})
+
+it('speaks in the saved voice while the provider offers it, in its default otherwise, and in a named voice it offers', async () => {
+  const { tts } = await mounted({ defaultProvider: id, voice: 'high' })
+  const voiced = provider({ async* synthesize(input) { yield bytes(`${input.voice}:${input.text}`) } })
+  tts.register(voiced)
+  expect(tts.snapshot().providers[0]?.voice).toBe('high')
+  expect(await collect(tts.synthesize(tts.resolve({ text: 'a' }), never))).toBe('high:a')
+  expect(await collect(tts.synthesize(tts.resolve({ text: 'b', voice: 'low' }), never))).toBe('low:b')
+  expect(() => tts.resolve({ text: 'c', voice: 'nasal' })).toThrow('Speech synthesis provider tone offers no voice nasal')
+  // A saved voice that the provider does not offer, as after the provider was replaced, selects the provider's default.
+  const other = await mounted({ defaultProvider: id, voice: 'nasal' })
+  other.tts.register(voiced)
+  expect(other.tts.snapshot().providers[0]?.voice).toBe('low')
+  expect(other.tts.resolve({ text: 'd' }).voice).toBe('low')
+})
+
+it('saves an offered voice into the profile entry and reports it to followers', async () => {
+  const { tts, writes } = await mounted({ defaultProvider: id })
+  await expect(tts.configure({ voice: 'high' })).rejects.toMatchObject({ code: 'service-unavailable' })
+  tts.register(provider())
+  const stop = new AbortController()
+  const seen: (string | undefined)[] = []
+  const following = (async () => { for await (const snapshot of tts.follow(stop.signal)) seen.push(snapshot.providers[0]?.voice) })()
+  await expect.poll(() => seen).toEqual(['low'])
+  await expect(tts.configure({ voice: 'nasal' })).rejects.toThrow('Speech synthesis provider tone offers no voice nasal')
+  expect(writes).toEqual([])
+  await tts.configure({ voice: 'high' })
+  expect(writes).toEqual([{ voice: 'high' }])
+  expect(tts.resolve({ text: 'hi' }).voice).toBe('high')
+  await expect.poll(() => seen.at(-1)).toBe('high')
+  stop.abort()
+  await following
+})
+
+it('refuses to save a voice without the settings service or a profile entry', async () => {
+  const { ctx, tts } = await registry()
+  tts.register(provider())
+  await expect(tts.configure({ voice: 'high' })).rejects.toThrow('settings service and a profile entry')
+  const update = vi.fn()
+  ctx.provide('settings', { update } as never)
+  await expect(tts.configure({ voice: 'high' })).rejects.toThrow('settings service and a profile entry')
+  expect(update).not.toHaveBeenCalled()
 })

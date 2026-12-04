@@ -3,14 +3,14 @@ import type { Context } from '@deepseek-ai/cordis'
 import { RemoteStreamCarrierError } from '@deepseek-ai/dsh-api-gateway/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SpeechCatalog } from '@deepseek-ai/dsh-experimental-api-speech-to-text/types'
-import type { SynthesisCatalog } from '@deepseek-ai/dsh-api-text-to-speech/types'
+import type { VoiceSynthesisCatalog } from '@deepseek-ai/dsh-api-voice-synthesis/types'
 import type {} from '@deepseek-ai/dsh-experimental-api-speech-to-text/remote'
-import type {} from '@deepseek-ai/dsh-api-text-to-speech/remote'
+import type {} from '@deepseek-ai/dsh-api-voice-synthesis/remote'
 
 /** Complete provider state for both directions, with a separate transport failure. */
 export interface VoiceReadiness {
   readonly speech: SpeechCatalog | null
-  readonly synthesis: SynthesisCatalog | null
+  readonly synthesis: VoiceSynthesisCatalog | null
   readonly connected: boolean
   readonly error: string | null
 }
@@ -46,7 +46,7 @@ export function observeReadiness(ctx: Context): { state: SnapshotStore<VoiceRead
     name: 'Speech recognition readiness', open: signal => ctx.remote.speech.follow(signal),
     ended: () => new RemoteStreamCarrierError('Speech readiness stream ended'), carrierFailed: fail,
   })
-  const synthesisStream = ctx.remote.$stream<SynthesisCatalog>({
+  const synthesisStream = ctx.remote.$stream<VoiceSynthesisCatalog>({
     name: 'Speech synthesis readiness', open: signal => ctx.remote.speechSynthesis.follow(signal),
     ended: () => new RemoteStreamCarrierError('Synthesis readiness stream ended'), carrierFailed: fail,
   })

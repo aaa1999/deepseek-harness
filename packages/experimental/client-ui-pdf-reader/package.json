@@ -73,8 +73,8 @@
     "@deepseek-ai/dsh-pdf-reader": "workspace:*",
     "@deepseek-ai/dsh-typert-protocol": "workspace:*",
     "@testing-library/react": "^16.0.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "pdfjs-dist": "6.3.289",
     "@deepseek-ai/dsh-api-remote-access": "workspace:*"
   }

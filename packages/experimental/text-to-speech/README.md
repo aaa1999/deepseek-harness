@@ -1,5 +1,5 @@
 ---
-description: "Named experimental speech synthesis providers and cancellation ownership."
+description: "Route read-aloud text to a registered speech synthesis provider and stream its audio."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This Service Definition selects named speech synthesizers through `ctx.textToSpeech`. Consumers resolve their text to one provider before execution; providers register independently. Synthesis turns text into WAV audio and never activates or submits to an Agent.
+`ctx.textToSpeech` is the experimental registry of speech synthesis providers. A provider registers under an id with its audio format, its text limit, and its availability. A consumer resolves a text against the configured provider and pulls 16-bit PCM from it. The service synthesizes nothing itself and sends text to no provider other than the configured one.
 
 ## Table of Contents
 
@@ -25,9 +25,11 @@ This Service Definition selects named speech synthesizers through `ctx.textToSpe
 <a id="use-this-package"></a>
 ## Use this package
 
-Load through the [voice chat bundle](../voice-chat-bundle/README.md), or compose the service with a provider and consumer. `defaultProvider` is required and selects an exact registered id; the bundle supplies `vits-melo-local`. `language` supplies the omitted language hint and defaults to `auto`. A missing or duplicate provider fails explicitly.
+The [read-aloud bundle](../read-aloud-bundle/README.md) enables this row with `defaultProvider: deepseek-tts`. `defaultProvider` is required and names the provider that speaks every request; a request made while that provider is not registered fails as `service-unavailable`. `voice` is the saved voice preference, written by `configure()`; while it is absent or names a voice the provider does not offer, the provider's first voice speaks.
 
-Providers advertise preparation origins through `downloadSources`. `prepare(id, options)` starts or joins provider-owned preparation, and `cancelPreparation(id)` cancels it without tying it to a browser connection. `configure(patch)` persists the selected provider and language through the `settings` service.
+A provider calls `register()` with its `info` (id, display name, `host-local` or `cloud`, the sample rate of its 16-bit mono PCM, `maxCharacters`, and its `voices`, a non-empty list of ids whose first is the default), an optional `availability` source, and `synthesize(input, signal)`. A consumer calls `resolve({ text, voice })`, which captures the configured provider and the voice, rejects a text longer than its `maxCharacters` and a named voice the provider does not offer, and applies the saved voice when none is named; then `synthesize(spec, signal)` returns the provider's audio as an async iterator. `snapshot()` and `follow(signal)` report every provider's availability and applied voice with the configured id. `configure({ voice })` saves a voice the configured provider offers into this row's profile entry through the `settings` service and applies it without a restart.
+
+A provider reports a classified failure by throwing `SpeechSynthesisError` with one `SynthesisFailureCode`: `sign-in-required`, `api-key-invalid`, `rate-limited`, `quota-exceeded`, `service-unavailable`, `text-rejected`, `timeout`, or `service-error`. Consumers localize the code and keep the message as a Host diagnostic.
 
 -----
 
@@ -35,11 +37,13 @@ Providers advertise preparation origins through `downloadSources`. `prepare(id, 
 ## Understand the implementation
 
 <details>
-<summary>Maintainer details</summary>
+<summary>Maintainer details — click to expand</summary>
 
-`resolve()` captures the provider instance, text and language. `synthesize()` rejects a withdrawn or replaced registration. A registration disposer closes admission, aborts accepted requests and joins provider settlement; providers must honor cancellation. No fallback selects a different synthesizer or sends text elsewhere.
+A second registration of one id throws and leaves the first in place. The disposer `register()` returns is idempotent: it removes the provider, unsubscribes from its availability, aborts the signal every stream of that provider received, and waits for the provider calls in flight. A stream that nobody is pulling holds no provider call, so a consumer that stopped reading never delays withdrawal; its next pull rejects.
 
-`defaultProvider` and `language` are volatile Config fields: `configure()` writes the supplied fields into this plugin's profile entry through the `settings` service, and the running instance reads the updated values without remounting; composition defaults apply until an override is saved. Settings addresses the entry by its configured id (`entry.options.id`), without the Loader's Include path. `configure()` fails without `settings` or a profile entry, and rejects a language unsupported by the selected provider before saving. Provider-owned preparation is observed through complete `SynthesisSnapshot` values; closing an observer never cancels preparation.
+`synthesize()` checks the caller's signal and that the spec's provider is still the registered one before it calls the provider, and again around every pull. Returning the iterator early returns the provider's iterator.
+
+`follow()` yields the current snapshot and then one per change. A follower that falls behind receives only the latest snapshot. The stream ends when the caller's signal aborts or the service is disposed.
 
 </details>
 
@@ -48,24 +52,24 @@ Providers advertise preparation origins through `downloadSources`. `prepare(id, 
 <a id="further-exploration"></a>
 ## Further Exploration
 
-[Voice chat subsystem](../../../docs/subsystems/voice-chat.md)
+[Read-aloud subsystem](../../../docs/subsystems/read-aloud.md) · [Segment pacing decision](../../../.agents/notes/implemented/feature/2026-11-23-read-aloud-segment-pacing.md)
 
 -----
 
 <a id="model-experience"></a>
 ## Model Experience
 
-None, as synthesis consumes caller-supplied text without adding model requests or Session events.
+None, as synthesis reads text that was already produced and returns transient audio outside model requests.
 
 #### KV Cache effect
 
-No direct effect; synthesized audio never enters a model request.
+No effect; no model request, message, or Session event changes.
 
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- Only complete-text synthesis is supported. The service has no streaming synthesis or recognition methods.
+- One configured provider speaks every request; there is no per-request provider choice and no fallback. One voice preference is saved for the row, not one per provider. Audio is 16-bit mono PCM only.
 
 -----
 
@@ -73,8 +77,8 @@ No direct effect; synthesized audio never enters a model request.
 ### Dev Note
 
 <details>
-<summary>Maintainer details</summary>
+<summary>Maintainer details — click to expand</summary>
 
-None.
+`tests/service.spec.ts` covers registration lifetime, availability publication, routing refusals, and the join of a provider call in flight during withdrawal.
 
 </details>

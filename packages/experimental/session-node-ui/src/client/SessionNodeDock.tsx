@@ -10,11 +10,11 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
-import type { GlobalStandardProps, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { GlobalStandardProps, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
   Button, IconBranchOutlineRegular, IconChevronDownOutlineRegular, IconPinOutlineRegular,
   IconTrashOutlineRegular, Menu, Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionNode, SessionNodeId } from '@deepseek-ai/dsh-session-node/client'
 import type { SessionNodeDockActions } from './slots.ts'
 import { nodesInWorkspaceScope } from './node-scope.ts'

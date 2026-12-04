@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/voice-synthesis/README.md
+/:
+  en: f62f13368b502b9d
+  zh: 24e3af21e03abafb
+/deepseek-ai-dsh-voice-synthesis:
+  en: d11b30e68e4bb6d3
+  zh: ceac9ee93cf22938
+/deepseek-ai-dsh-voice-synthesis/summary:
+  en: a315a2d9bb14b2ab
+  zh: 4cd6bc02426ebab9
+/deepseek-ai-dsh-voice-synthesis/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 3bb08fc718c5b710
+/deepseek-ai-dsh-voice-synthesis/use-this-package:
+  en: 9cbd3ebd9c419ab1
+  zh: bf0598a1f255301a
+/deepseek-ai-dsh-voice-synthesis/understand-the-implementation:
+  en: 4db8c8f6a31f1e70
+  zh: 9dd3d9bfae6284e6
+/deepseek-ai-dsh-voice-synthesis/further-exploration:
+  en: 701162d6de15f520
+  zh: 08c1e3867d0d0582
+/deepseek-ai-dsh-voice-synthesis/model-experience:
+  en: 012f70208c0ece31
+  zh: 859c5f861d1ba159
+/deepseek-ai-dsh-voice-synthesis/model-experience/kv-cache-effect:
+  en: c0da9820c8140696
+  zh: 9f26261b6237ca3d
+/deepseek-ai-dsh-voice-synthesis/known-limitations-and-deferred-work:
+  en: f1035570dabce151
+  zh: a4e78b5e02924538
+/deepseek-ai-dsh-voice-synthesis/known-limitations-and-deferred-work/dev-note:
+  en: 782e08d496301a5a
+  zh: 3e3c2234ac41256d

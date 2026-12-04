@@ -8,9 +8,9 @@
 
 [语音合成服务定义](../../packages/experimental/text-to-speech/README.zh.md)镜像语音识别注册表：命名的 `SpeechSynthesizer` provider 注册 `SynthesisProviderInfo`（显示名、处理位置、接受的语言提示、下载源），`resolve()` 与转写一样固定一个 provider 实例。`synthesize(text, signal)` 运行所选 provider 而不激活 Agent；缺失的 provider 与不支持的语言显式失败，不存在把文字发往别处的回退。
 
-[vits-melo provider](../../packages/experimental/text-to-speech-sherpaonnx/README.zh.md) 在受管子进程中加载 sherpa-onnx `OfflineTts`，使用与 SenseVoice worker 相同的 loopback HTTP + 进程内 token 协议。worker 在模型加载完成后发布就绪，处理 JSON 请求（`{ text, language }`），应答 `{ audio: base64, audioSeconds, synthesisSeconds }`。准备过程以同一套 Asset 机制（name/url/sha256/bytes、多源探测、原子发布、进度上报）下载并校验固定版本的模型、词典与词表资产，并共享 `check → model → verify → load` 的步骤界面。
+[vits-melo provider](../../packages/experimental/voice-synthesis-sherpaonnx/README.zh.md) 在受管子进程中加载 sherpa-onnx `OfflineTts`，使用与 SenseVoice worker 相同的 loopback HTTP + 进程内 token 协议。worker 在模型加载完成后发布就绪，处理 JSON 请求（`{ text, language }`），应答 `{ audio: base64, audioSeconds, synthesisSeconds }`。准备过程以同一套 Asset 机制（name/url/sha256/bytes、多源探测、原子发布、进度上报）下载并校验固定版本的模型、词典与词表资产，并共享 `check → model → verify → load` 的步骤界面。
 
-[合成 Remote](../../packages/experimental/api-text-to-speech/README.zh.md) 在自己的 `speechSynthesis` 命名空间下暴露 `catalog`、`follow`、`configure`、`prepare`、`cancelPreparation` 与 `synthesize`；它在调用 provider 前校验文本限制。合成调用从不激活或提交给 Agent。
+[合成 Remote](../../packages/experimental/api-voice-synthesis/README.zh.md) 在自己的 `speechSynthesis` 命名空间下暴露 `catalog`、`follow`、`configure`、`prepare`、`cancelPreparation` 与 `synthesize`；它在调用 provider 前校验文本限制。合成调用从不激活或提交给 Agent。
 
 ## 会话循环
 
@@ -50,35 +50,35 @@ Synthesis calls never activate or submit to an Agent.
  * Read provider choices without preparing a synthesizer.
  * @returns available providers, resolved default, and synthesis limits.
  */
-@Remote catalog(): SynthesisCatalog
+@Remote catalog(): VoiceSynthesisCatalog
 
 /**
  * Follow provider readiness independently of Session and preparation lifetimes.
  * @param signal - Client observation lifetime.
  * @returns initial and subsequent complete readiness snapshots.
  */
-@Remote({ mode: 'stream' }) async *follow(signal: AbortSignal): AsyncIterable<SynthesisCatalog>
+@Remote({ mode: 'stream' }) async *follow(signal: AbortSignal): AsyncIterable<VoiceSynthesisCatalog>
 
 /**
  * Persist the user's synthesis preferences.
  * @param patch - changed preference fields.
  * @returns after preferences are saved.
  */
-@Remote configure(patch: SynthesisSelectionPatch): Promise<void>
+@Remote configure(patch: VoiceSynthesisSelectionPatch): Promise<void>
 
 /**
  * Start or join one Host-owned preparation task.
  * @param providerId - selected synthesizer.
  * @param options - task-local source selection validated by the provider.
  */
-@Remote prepare(providerId: SynthesisProviderId, options?: SynthesisPreparationOptions): void
+@Remote prepare(providerId: VoiceSynthesisProviderId, options?: VoiceSynthesisPreparationOptions): void
 
 /**
  * Explicitly cancel resource preparation.
  * @param providerId - selected synthesizer.
  * @returns after the preparation task settles.
  */
-@Remote cancelPreparation(providerId: SynthesisProviderId): Promise<void>
+@Remote cancelPreparation(providerId: VoiceSynthesisProviderId): Promise<void>
 
 /**
  * Validate and synthesize one text through the explicit provider selection.
@@ -86,14 +86,14 @@ Synthesis calls never activate or submit to an Agent.
  * @param signal - Client cancellation or Remote contribution disposal.
  * @returns final audio without adding a Session event.
  */
-@Remote async synthesize(request: SynthesisRequest, signal: AbortSignal): Promise<SynthesizedAudio>
+@Remote async synthesize(request: VoiceSynthesisRequest, signal: AbortSignal): Promise<SynthesizedAudio>
 ```
 
-Source: [`packages/experimental/api-text-to-speech/src/index.ts`](../../packages/experimental/api-text-to-speech/src/index.ts)
+Source: [`packages/experimental/api-voice-synthesis/src/index.ts`](../../packages/experimental/api-voice-synthesis/src/index.ts)
 
-<a id="ctxtexttospeech--texttospeech"></a>
+<a id="ctxvoicesynthesis--voicesynthesis"></a>
 
-### `ctx.textToSpeech` — `TextToSpeech`
+### `ctx.voiceSynthesis` — `VoiceSynthesis`
 
 Registry shared by all synthesis consumers in one Host composition.
 
@@ -103,54 +103,54 @@ Registry shared by all synthesis consumers in one Host composition.
  * @param provider - synthesizer owned by the contributing fiber.
  * @returns idempotent disposer which rejects admission, cancels, and joins accepted work.
  */
-register(provider: SpeechSynthesizer): () => Promise<void>
+register(provider: VoiceSynthesizer): () => Promise<void>
 
 /**
  * Read the current synthesizer roster.
  * @returns available provider facts in registration order.
  */
-listProviders(): readonly SynthesisProviderInfo[]
+listProviders(): readonly VoiceSynthesisProviderInfo[]
 
 /**
  * Observe complete readiness snapshots; a slow reader coalesces intermediate progress.
  * @param caller - observer lifetime, independent of any preparation task.
  * @returns an initial snapshot followed by the latest provider states.
  */
-async *follow(caller: AbortSignal): AsyncIterable<SynthesisSnapshot>
+async *follow(caller: AbortSignal): AsyncIterable<VoiceSynthesisSnapshot>
 
 /**
  * Read provider readiness and current user preferences together.
  * @returns one detached complete observation.
  */
-snapshot(): SynthesisSnapshot
+snapshot(): VoiceSynthesisSnapshot
 
 /**
  * Persist changed selection fields into this plugin's profile entry; the resulting language must be accepted by the selected provider.
  * @param patch - explicit provider or language changes.
  * @returns after the profile write and the live update it applies.
  */
-async configure(patch: SynthesisSelectionPatch): Promise<void>
+async configure(patch: VoiceSynthesisSelectionPatch): Promise<void>
 
 /**
  * Start or join provider-owned preparation.
  * @param id - exact registered provider identity.
  * @param options - task-local source selection validated by the provider.
  */
-prepare(id: SynthesisProviderId, options?: SynthesisPreparationOptions): void
+prepare(id: VoiceSynthesisProviderId, options?: VoiceSynthesisPreparationOptions): void
 
 /**
  * Explicitly cancel provider preparation without tying it to a browser connection.
  * @param id - exact registered provider identity.
  * @returns after the preparation task settles.
  */
-async cancelPreparation(id: SynthesisProviderId): Promise<void>
+async cancelPreparation(id: VoiceSynthesisProviderId): Promise<void>
 
 /**
  * Apply composition defaults and capture the selected provider. Missing providers and unsupported languages fail explicitly.
  * @param request - text and optional selection.
  * @returns provider-pinned input for synthesize().
  */
-resolve(request: SynthesisRequest): SynthesisSpec
+resolve(request: VoiceSynthesisRequest): VoiceSynthesisSpec
 
 /**
  * Execute exactly the resolved provider; no fallback sends text elsewhere.
@@ -158,8 +158,8 @@ resolve(request: SynthesisRequest): SynthesisSpec
  * @param signal - caller cancellation.
  * @returns final audio after provider settlement.
  */
-async synthesize(spec: SynthesisSpec, signal: AbortSignal): Promise<SynthesisOutput>
+async synthesize(spec: VoiceSynthesisSpec, signal: AbortSignal): Promise<VoiceSynthesisOutput>
 ```
 
-Source: [`packages/experimental/text-to-speech/src/index.ts`](../../packages/experimental/text-to-speech/src/index.ts)
+Source: [`packages/experimental/voice-synthesis/src/index.ts`](../../packages/experimental/voice-synthesis/src/index.ts)
 <!-- END GENERATED cordis-surface -->

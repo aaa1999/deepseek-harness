@@ -7,7 +7,7 @@ import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SpeechProviderId } from '@deepseek-ai/dsh-experimental-speech-to-text/types'
-import type { SynthesisProviderId } from '@deepseek-ai/dsh-text-to-speech/types'
+import type { VoiceSynthesisProviderId } from '@deepseek-ai/dsh-voice-synthesis/types'
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { VoiceChatToggle, type VoiceChatToggleProps } from '../src/client/VoiceChatToggle.tsx'
 import { VoiceChatStatus, type VoiceChatStatusProps } from '../src/client/VoiceChatStatus.tsx'
@@ -19,7 +19,7 @@ beforeEach(() => { vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1)); vi.st
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals() })
 
 const speechId = 'sensevoice-local' as SpeechProviderId
-const synthesisId = 'vits-melo-local' as SynthesisProviderId
+const synthesisId = 'vits-melo-local' as VoiceSynthesisProviderId
 const sessionId = 'one' as SessionId
 const inputActions: InputActions = {
   insertQuote: vi.fn(() => false),
@@ -36,7 +36,7 @@ const inputActions: InputActions = {
 function usableReadiness(usable = true) {
   return createSnapshotStore<VoiceReadiness>({ connected: true, error: null,
     speech: { providers: [{ id: speechId, name: 'SenseVoice', location: 'host-local', languages: ['auto', 'zh', 'en'],
-      preparation: { phase: usable ? 'ready' : 'unprepared' } }], selection: { providerId: speechId, language: 'auto' },
+      preparation: { phase: usable ? 'ready' : 'unprepared' } }], selection: { mode: 'explicit', providerId: speechId, language: 'auto' },
     maxAudioBytes: 100, maxDurationSeconds: 120 },
     synthesis: { providers: [{ id: synthesisId, name: 'vits-melo', location: 'host-local', languages: ['auto', 'zh', 'en'],
       preparation: { phase: usable ? 'ready' : 'unprepared' } }], selection: { providerId: synthesisId, language: 'auto' },

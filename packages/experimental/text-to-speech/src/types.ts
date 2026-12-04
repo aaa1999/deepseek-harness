@@ -1,138 +1,105 @@
-/** Provider-neutral speech synthesis inputs and registration metadata. */
+/** Provider-neutral speech synthesis inputs, audio facts, and registration metadata. */
 import type { Branded } from '@deepseek-ai/dsh-brand'
 
 /** Configured identity of one synthesis provider. */
 export type SynthesisProviderId = Branded<'SynthesisProviderId'>
 
-/** Provider-specific planning estimates, not measured progress or guaranteed resource limits. */
-export interface SynthesisSetupEstimate {
-  readonly recommendedDiskBytes: number
-  readonly expectedMemoryBytes: number
-  readonly minimumMinutes: number
-  readonly maximumMinutes: number
+/** The one audio encoding every provider streams: headerless signed 16-bit little-endian PCM, one channel. */
+export interface SynthesisAudioFormat {
+  readonly encoding: 'pcm-s16le'
+  /** Samples per second. */
+  readonly sampleRate: number
 }
 
-/** Public provider facts; credentials and filesystem paths are excluded. */
+/** Public provider facts; credentials and endpoints are excluded. */
 export interface SynthesisProviderInfo {
   readonly id: SynthesisProviderId
   readonly name: string
   readonly location: 'host-local' | 'cloud'
-  /** Accepted language hints, including automatic detection when supported. */
-  readonly languages: readonly string[]
-  readonly setupEstimate?: SynthesisSetupEstimate
-  /** Origins offered for an explicit preparation download; omitted or empty when no choice applies. */
-  readonly downloadSources?: readonly string[]
+  readonly audio: SynthesisAudioFormat
+  /** Longest text, in UTF-16 code units, that one synthesis call accepts. */
+  readonly maxCharacters: number
+  /** Ids of the voices the provider speaks with, in menu order; never empty, and the first is its default. */
+  readonly voices: readonly string[]
 }
 
-/** Ordered resource-preparation operations understood by the synthesis UI. Providers omit operations they do not need. */
-export type SynthesisPreparationStepKind = 'check' | 'model' | 'verify' | 'load'
+/**
+ * Why a provider refuses text until the user acts. `sign-in-required`: neither a DeepSeek account sign-in nor a
+ * DeepSeek API key is available.
+ */
+export type SynthesisUnavailableReason = 'sign-in-required'
 
-/** One Host-owned operation; only its running state has a live elapsed clock. */
-export interface SynthesisPreparationStep {
-  readonly kind: SynthesisPreparationStepKind
-  readonly status: 'pending' | 'running' | 'complete' | 'failed' | 'cancelled'
-  readonly startedAt?: number
-}
+/** Whether a provider synthesizes now; `failed` carries a Host diagnostic for a configuration that does not resolve. */
+export type SynthesisAvailability =
+  | { readonly phase: 'ready' }
+  | { readonly phase: 'unavailable'; readonly reason: SynthesisUnavailableReason }
+  | { readonly phase: 'failed'; readonly message: string }
 
-/** Safe download diagnostics for localized preparation guidance; URLs omit credentials and query strings. */
-export interface SynthesisDownloadFailure {
-  readonly resource: string
-  readonly source: string
-  readonly reason: 'network' | 'dns' | 'timeout' | 'certificate' | 'http' | 'integrity' | 'storage' | 'unknown'
-  readonly code?: string
-  readonly status?: number
-}
-
-/** Host-owned preparation state; byte totals describe downloads, never estimated installation percentages. */
-export type SynthesisPreparationState = (
-  | { readonly phase: 'unprepared' | 'ready' | 'standby' | 'cancelled' }
-  | { readonly phase: 'downloading'; readonly resource: string; readonly completedBytes: number; readonly totalBytes?: number }
-  | { readonly phase: 'checking' | 'loading' | 'waking' | 'cancelling'; readonly startedAt: number }
-  | { readonly phase: 'failed'; readonly message: string; readonly download?: SynthesisDownloadFailure }
-) & {
-  readonly step?: SynthesisPreparationStepKind
-  readonly steps?: readonly SynthesisPreparationStep[]
-}
-
-/** Provider facts and its current resource readiness; independent of plugin activation. */
-export interface SynthesisProviderView extends SynthesisProviderInfo {
-  readonly preparation: SynthesisPreparationState
-}
-
-/** Host-persisted default selection captured when a synthesis starts. */
-export interface SynthesisSelection {
-  readonly providerId: SynthesisProviderId
-  readonly language: string
-}
-
-/** User intent updates only the preference fields explicitly changed. */
-export interface SynthesisSelectionPatch {
-  readonly providerId?: SynthesisProviderId
-  readonly language?: string
-}
-
-/** One consistent provider roster and default-selection observation. */
-export interface SynthesisSnapshot {
-  readonly providers: readonly SynthesisProviderView[]
-  readonly selection: SynthesisSelection
-}
-
-/** Download choice for one preparation task; omission keeps the provider's configured selection policy. */
-export interface SynthesisPreparationOptions {
-  /** One advertised origin; providers reject unavailable sources and use a manual choice without fallback. */
-  readonly downloadSource?: string
-}
-
-/** Optional resource preparation controls. Providers without them are immediately usable. */
-export interface SynthesisPreparation {
-  /** @returns the latest Host-owned state. */
-  snapshot(): SynthesisPreparationState
+/** Provider-owned availability; a provider without one is always ready. */
+export interface SynthesisAvailabilitySource {
+  /** @returns the latest state. */
+  snapshot(): SynthesisAvailability
   /** @param listener - state invalidation callback. @returns subscription disposer. */
   subscribe(listener: () => void): () => void
-  /**
-   * Start or join the current preparation task; page and transport lifetimes do not own it.
-   * @param options - task-local download selection; providers reject changing the source of active work.
-   */
-  prepare(options?: SynthesisPreparationOptions): void
-  /** Cancel preparation. @returns after its resources settle. */
-  cancel(): Promise<void>
 }
 
-/** Complete text to speak and an explicit language hint. */
+/** Provider facts, its current availability, and the voice preference applied to it. */
+export interface SynthesisProviderView extends SynthesisProviderInfo {
+  readonly availability: SynthesisAvailability
+  /** Voice of a synthesis through this provider that names none: the saved voice while the provider offers it, else its default. */
+  readonly voice: string
+}
+
+/** One consistent observation of the provider roster and the configured selection. */
+export interface SynthesisSnapshot {
+  readonly providers: readonly SynthesisProviderView[]
+  /** Configured provider id; it may name no registered provider. */
+  readonly selected: SynthesisProviderId
+}
+
+/** A saved preference change; the voice must be one the selected provider offers. */
+export interface SynthesisSelectionPatch {
+  readonly voice: string
+}
+
+/**
+ * Stable synthesis failure classes that Consumers localize.
+ * `sign-in-required` needs a new sign-in; `api-key-invalid` needs another API key; `rate-limited`, `timeout` and
+ * `service-error` allow a later retry; `service-unavailable` and `quota-exceeded`, an exhausted balance or allowance,
+ * last until the service recovers or the balance is restored; `text-rejected` needs different text.
+ */
+export type SynthesisFailureCode = 'sign-in-required' | 'api-key-invalid' | 'rate-limited' | 'quota-exceeded'
+  | 'service-unavailable' | 'text-rejected' | 'timeout' | 'service-error'
+
+/** Plain text to speak and the voice that speaks it; markup is spoken as written. */
 export interface SynthesisInput {
   readonly text: string
-  readonly language: string
+  /** One of the provider's `info.voices`. */
+  readonly voice: string
 }
 
-/** Final synthesized audio; an empty buffer means nothing was produced. */
-export interface SynthesisOutput {
-  /** Canonical little-endian PCM16 WAV bytes. */
-  readonly audio: Uint8Array
-  readonly audioSeconds: number
-  readonly synthesisSeconds: number
-}
-
-/** One replaceable synthesizer. It owns preparation, execution, and cancellation. */
-export interface SpeechSynthesizer {
+/** One replaceable synthesizer. It owns its availability, execution, and cancellation. */
+export interface SynthesisProvider {
   readonly info: SynthesisProviderInfo
-  readonly preparation?: SynthesisPreparation
+  readonly availability?: SynthesisAvailabilitySource
   /**
-   * Synthesize one text into WAV audio without submitting an Agent message.
-   * @param input - text and language hint, borrowed until settlement.
-   * @param signal - caller or registration cancellation; rejection follows resource cleanup.
-   * @returns final audio and measured durations.
+   * Speak one text as a stream of audio in `info.audio`. Chunks split the byte stream at arbitrary positions, and
+   * audio already yielded stays valid when a later pull fails.
+   * @param input - text of at most `info.maxCharacters` code units and one of `info.voices`.
+   * @param signal - caller or registration cancellation; it ends the provider's I/O even while no pull is waiting.
+   * @returns audio bytes in playback order; a pull rejects with a `SpeechSynthesisError` for a classified failure.
    */
-  synthesize(input: SynthesisInput, signal: AbortSignal): Promise<SynthesisOutput>
+  synthesize(input: SynthesisInput, signal: AbortSignal): AsyncIterable<Uint8Array>
 }
 
-/** Caller selection before composition defaults are resolved. */
+/** Caller input before the configured provider and the saved voice are applied. */
 export interface SynthesisRequest {
   readonly text: string
-  readonly providerId?: SynthesisProviderId
-  readonly language?: string
+  /** Voice of the configured provider; absent selects that provider's `voice` in the snapshot. */
+  readonly voice?: string
 }
 
-/** Resolved selection pins the exact registered provider, including its lifetime. */
+/** Resolved input pins the exact registered provider, including its lifetime. */
 export interface SynthesisSpec extends SynthesisInput {
-  readonly provider: SpeechSynthesizer
+  readonly provider: SynthesisProvider
 }

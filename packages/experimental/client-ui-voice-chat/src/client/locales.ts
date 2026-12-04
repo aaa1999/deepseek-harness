@@ -1,5 +1,5 @@
 /** Locale-owned copy for experimental voice chat. */
-import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 
 /** Dictionary namespace for every voice-chat control. */
 export const NS = 'voice-chat'
@@ -21,7 +21,7 @@ export const zh = {
 /** Every voice-chat dictionary key, defined by the Chinese dictionary. */
 export type VoiceChatKey = keyof typeof zh
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Experimental voice-chat controls. */
     'voice-chat': VoiceChatKey

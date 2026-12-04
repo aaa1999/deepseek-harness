@@ -10,8 +10,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ClipboardEvent as ReactClipboardEvent, ReactNode } from 'react'
-import { ImageLightbox } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { HostObservable, InjectFace, PropsLocale, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import { ImageLightbox } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { HostObservable, InjectFace, PropsLocale, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { Tweet, TweetImageRef } from '../types.ts'
 import type { Tweets, TweetsState, WorkspaceSummary } from './tweets.ts'
 import { imagesFromClipboard } from './tweets.ts'

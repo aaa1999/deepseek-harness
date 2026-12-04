@@ -1,6 +1,6 @@
 /** Compact call toggle in the composer tool row. */
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, IconMicrophoneOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button, IconMicrophoneOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { providerUsable } from './readiness.ts'
 import type { VoiceChatInjected } from './mount.ts'
 import { NS } from './locales.ts'

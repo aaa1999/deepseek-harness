@@ -27,20 +27,20 @@ id: 2026-11-14-amend-source
 baseline: false
 changes:
   - root: "event:agent/inbox/spliced"
-    previous: "2026-11-19-cua-input-notices"
-    after: "dedc5e5861ebce3d34bf730897a1a89953485f39c893aefffec6b8c89f2f1c5d"
+    previous: "2026-11-24-todo-reminder-source"
+    after: "0c10e18e0a27c2c2df1a80c09871b4e1d3b6e3b854278c0e6003a612cd623ee2"
     decision: same-version
   - root: "event:developer/message"
-    previous: "2026-11-19-cua-input-notices"
-    after: "da0640ce2ea79de2b71ff682e63c8d096448bb2977d63cd7e4ef376c646a4826"
+    previous: "2026-11-24-todo-reminder-source"
+    after: "a7a7286fc4c0fd6f6055af9962039c826ccb6af2344e24b026a108b3032b1371"
     decision: same-version
   - root: "event:session/title-llm-request"
-    previous: "2026-11-19-cua-input-notices"
-    after: "0c07cc9b3f0dad09403b3093791afb0b80556455fa571ae59c926f25fb302761"
+    previous: "2026-11-24-todo-reminder-source"
+    after: "9948b2b9ea0aba497519f19be0f9c6e08b8b8a276a7b61702601a15d13ee9d21"
     decision: same-version
   - root: "event:user/message"
-    previous: "2026-11-19-cua-input-notices"
-    after: "150e301dbc68b105a6a52d1aef5d088562dd82a32e79b483e7225a8249b599cc"
+    previous: "2026-11-24-todo-reminder-source"
+    after: "6c532e7f929b70c3437095d41e89c3c87a99f169b49270aaa97074b9bdc030cf"
     decision: same-version
 ```
 

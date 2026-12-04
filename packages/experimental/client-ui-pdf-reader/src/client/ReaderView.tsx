@@ -1,7 +1,7 @@
 /** The reading view: one rendered page, its text layer, the screenshot tool, and the notes column. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PdfAnnotation } from '@deepseek-ai/dsh-pdf-reader/types'
 import type { PdfDocument } from './pdf/document.ts'
 import { renderPdfPage, renderThumbnail } from './pdf/document.ts'

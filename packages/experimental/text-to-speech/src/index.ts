@@ -1,13 +1,17 @@
-/** Named synthesis providers with disposable registration and explicit routing. */
+/** Named speech synthesis providers with disposable registration and explicit routing. */
 import { Context, Service, type Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 // Type-only: the `settings` service that persists `configure()` into this plugin's profile entry, and the Loader's
 // entry and `loader/volatile-update` merges.
 import type {} from '@deepseek-ai/dsh-settings'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
-import type { SpeechSynthesizer, SynthesisOutput, SynthesisPreparationOptions, SynthesisProviderId, SynthesisProviderInfo, SynthesisRequest, SynthesisSelectionPatch, SynthesisSnapshot, SynthesisSpec } from './types.ts'
+import { SpeechSynthesisError } from './failure.ts'
+import type {
+  SynthesisProvider, SynthesisProviderId, SynthesisRequest, SynthesisSelectionPatch, SynthesisSnapshot, SynthesisSpec,
+} from './types.ts'
 
 export type * from './types.ts'
+export { SpeechSynthesisError } from './failure.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -16,30 +20,31 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-/** Live selection read before a synthesis starts; `configure()` writes it through the profile. */
+/** Composition choice and the live voice preference, both read when a synthesis is resolved. */
 export interface Config {
-  /** Registered provider selected when the caller omits an id. */
-  defaultProvider: Volatile<string>
-  /** Provider language hint selected when the caller omits one. */
-  language: Volatile<string>
+  /** Id of the registered provider that speaks every request. */
+  defaultProvider: string
+  /** Saved voice id, written by `configure()`; absent, or a voice the provider does not offer, selects the provider's default. */
+  voice: Volatile<string | undefined>
 }
 
 interface Registration {
-  readonly provider: SpeechSynthesizer
+  readonly provider: SynthesisProvider
   readonly lifetime: AbortController
-  readonly pending: Set<Promise<SynthesisOutput>>
+  /** Provider calls in flight; withdrawal joins them. */
+  readonly calls: Set<Promise<unknown>>
   readonly unsubscribe: () => void
 }
 
 /** Registry shared by all synthesis consumers in one Host composition. */
 export default class TextToSpeech extends Service {
   static Config = z.object({
-    defaultProvider: z.string().min(1).required().volatile(),
-    language: z.string().min(1).default('auto').volatile(),
+    defaultProvider: z.string().min(1).required(),
+    voice: z.string().min(1).volatile(),
   })
 
   private readonly providers = new Map<SynthesisProviderId, Registration>()
-  private readonly listeners = new Set<() => void>()
+  private readonly observers = new Set<() => void>()
   private readonly lifetime = new AbortController()
   /** Profile-local entry id used by Settings; absent when the plugin was mounted without Loader. */
   private readonly entryId: string | undefined
@@ -47,164 +52,165 @@ export default class TextToSpeech extends Service {
   constructor(ctx: Context, private readonly config: Config) {
     super(ctx, 'textToSpeech')
     this.entryId = ctx.fiber.entry?.options.id
-    ctx.on('loader/volatile-update', () => { this.changed() })
+    ctx.on('loader/volatile-update', () => { this.notify() })
     ctx.effect(() => async () => {
       this.lifetime.abort(new Error('Speech synthesis service disposed'))
-      await Promise.all([...this.providers.values()].map(registration => this.remove(registration)))
-      this.listeners.clear()
+      await Promise.all([...this.providers.values()].map(registration => this.withdraw(registration)))
+      this.observers.clear()
     })
   }
 
   /**
-   * Register one synthesizer; duplicate ids fail without replacing the original.
+   * Register one synthesizer; a duplicate id fails without replacing the original.
    * @param provider - synthesizer owned by the contributing fiber.
-   * @returns idempotent disposer which rejects admission, cancels, and joins accepted work.
+   * @returns idempotent disposer which rejects later pulls, cancels, and joins provider calls in flight.
    */
-  register(provider: SpeechSynthesizer): () => Promise<void> {
+  register(provider: SynthesisProvider): () => Promise<void> {
     this.lifetime.signal.throwIfAborted()
-    if (this.providers.has(provider.info.id)) throw new Error(`Synthesis provider already registered: ${provider.info.id}`)
-    const registration: Registration = { provider, lifetime: new AbortController(), pending: new Set(),
-      unsubscribe: provider.preparation?.subscribe(() => { this.changed() }) ?? (() => {}) }
+    if (this.providers.has(provider.info.id)) throw new Error(`Speech synthesis provider already registered: ${provider.info.id}`)
+    if (provider.info.voices.length === 0) throw new Error(`Speech synthesis provider lists no voice: ${provider.info.id}`)
+    const registration: Registration = { provider, lifetime: new AbortController(), calls: new Set(),
+      unsubscribe: provider.availability?.subscribe(() => { this.notify() }) ?? (() => {}) }
     this.providers.set(provider.info.id, registration)
-    this.changed()
-    return async () => { await this.remove(registration) }
+    this.notify()
+    return async () => { await this.withdraw(registration) }
   }
 
-  private async remove(registration: Registration): Promise<void> {
+  private async withdraw(registration: Registration): Promise<void> {
     if (this.providers.get(registration.provider.info.id) !== registration) return
     this.providers.delete(registration.provider.info.id)
     registration.unsubscribe()
-    this.changed()
-    registration.lifetime.abort(new Error('Synthesis provider unloaded'))
-    await Promise.allSettled(registration.pending)
+    this.notify()
+    registration.lifetime.abort(new Error('Speech synthesis provider unloaded'))
+    await Promise.allSettled(registration.calls)
   }
 
-  /**
-   * Read the current synthesizer roster.
-   * @returns available provider facts in registration order.
-   */
-  listProviders(): readonly SynthesisProviderInfo[] {
-    return [...this.providers.values()].map(({ provider }) => provider.info)
-  }
-
-  private changed(): void { for (const listener of this.listeners) listener() }
+  private notify(): void { for (const observer of this.observers) observer() }
 
   /**
-   * Observe complete readiness snapshots; a slow reader coalesces intermediate progress.
-   * @param caller - observer lifetime, independent of any preparation task.
-   * @returns an initial snapshot followed by the latest provider states.
-   */
-  async *follow(caller: AbortSignal): AsyncIterable<SynthesisSnapshot> {
-    const signal = AbortSignal.any([caller, this.lifetime.signal])
-    signal.throwIfAborted()
-    let wake = Promise.withResolvers<undefined>()
-    let changed = true
-    const aborted = (): boolean => signal.aborted
-    const notify = (): void => { changed = true; wake.resolve(undefined) }
-    this.listeners.add(notify)
-    signal.addEventListener('abort', notify, { once: true })
-    try {
-      while (!aborted()) {
-        if (!changed) await wake.promise
-        if (aborted()) break
-        wake = Promise.withResolvers<undefined>(); changed = false
-        yield this.snapshot()
-      }
-    } finally {
-      this.listeners.delete(notify)
-      signal.removeEventListener('abort', notify)
-    }
-  }
-
-  /**
-   * Read provider readiness and current user preferences together.
+   * Read provider availability, the configured selection, and the voice preference together.
    * @returns one detached complete observation.
    */
   snapshot(): SynthesisSnapshot {
-    return { providers: [...this.providers.values()].map(({ provider }) => ({ ...provider.info,
-      preparation: provider.preparation?.snapshot() ?? { phase: 'ready' },
-    })), selection: { providerId: this.config.defaultProvider.get() as SynthesisProviderId, language: this.config.language.get() } }
+    return {
+      providers: [...this.providers.values()].map(({ provider }) => ({
+        ...provider.info, availability: provider.availability?.snapshot() ?? { phase: 'ready' }, voice: this.voiceOf(provider),
+      })),
+      selected: this.config.defaultProvider as SynthesisProviderId,
+    }
+  }
+
+  /** The saved voice while the provider offers it, else the provider's default, as after the provider is replaced. */
+  private voiceOf(provider: SynthesisProvider): string {
+    const saved = this.config.voice.get()
+    // `register()` refused an empty list, so the first voice exists.
+    return saved !== undefined && provider.info.voices.includes(saved) ? saved : provider.info.voices[0] as string
+  }
+
+  /** The configured provider, or a classified failure while none is registered under that id. */
+  private selectedProvider(): SynthesisProvider {
+    const registration = this.providers.get(this.config.defaultProvider as SynthesisProviderId)
+    if (registration === undefined) {
+      throw new SpeechSynthesisError('service-unavailable', `Speech synthesis provider is unavailable: ${this.config.defaultProvider}`)
+    }
+    return registration.provider
+  }
+
+  /** Refuse a voice that the provider does not offer; such a value cannot come from any offered choice. */
+  private offered(provider: SynthesisProvider, voice: string): string {
+    if (!provider.info.voices.includes(voice)) throw new Error(`Speech synthesis provider ${provider.info.id} offers no voice ${voice}`)
+    return voice
   }
 
   /**
-   * Persist changed selection fields into this plugin's profile entry; the resulting language must be accepted by the selected provider.
-   * @param patch - explicit provider or language changes.
+   * Persist the voice preference into this plugin's profile entry. The configured provider must be registered and
+   * offer the voice.
+   * @param patch - voice that later syntheses use when they name none.
    * @returns after the profile write and the live update it applies.
    */
   async configure(patch: SynthesisSelectionPatch): Promise<void> {
     const settings = this.ctx.get('settings')
     const entry = this.entryId
-    if (settings === undefined || entry === undefined) throw new Error('Synthesis selection requires the settings service and a profile entry')
-    const id = patch.providerId ?? this.config.defaultProvider.get() as SynthesisProviderId
-    this.selectedProvider(id, patch.language ?? this.config.language.get())
-    await settings.update(entry, { ...patch.providerId === undefined ? {} : { defaultProvider: patch.providerId },
-      ...patch.language === undefined ? {} : { language: patch.language } })
-  }
-
-  private selectedProvider(id: SynthesisProviderId, language: string): SpeechSynthesizer {
-    const registration = this.providers.get(id)
-    if (!registration) throw new Error(`Synthesis provider is unavailable: ${id}`)
-    if (!registration.provider.info.languages.includes(language)) {
-      throw new Error(`Synthesis provider ${id} does not support language: ${language}`)
+    if (settings === undefined || entry === undefined) {
+      throw new Error('Speech synthesis selection requires the settings service and a profile entry')
     }
-    return registration.provider
+    await settings.update(entry, { voice: this.offered(this.selectedProvider(), patch.voice) })
   }
 
   /**
-   * Start or join provider-owned preparation.
-   * @param id - exact registered provider identity.
-   * @param options - task-local source selection validated by the provider.
+   * Observe complete snapshots; an observer that falls behind receives only the latest one.
+   * @param caller - observer lifetime.
+   * @returns an initial snapshot followed by one per change, ending when the observer or the service stops.
    */
-  prepare(id: SynthesisProviderId, options?: SynthesisPreparationOptions): void {
-    const registration = this.providers.get(id)
-    if (!registration) throw new Error(`Synthesis provider is unavailable: ${id}`)
-    registration.provider.preparation?.prepare(options)
+  async *follow(caller: AbortSignal): AsyncIterable<SynthesisSnapshot> {
+    const signal = AbortSignal.any([caller, this.lifetime.signal])
+    signal.throwIfAborted()
+    let stale = true
+    let wake = (): void => {}
+    const observer = (): void => { stale = true; wake() }
+    this.observers.add(observer)
+    signal.addEventListener('abort', observer, { once: true })
+    try {
+      for (;;) {
+        if (!stale) await new Promise<void>((resolve) => { wake = resolve })
+        if (signal.aborted) return
+        stale = false
+        yield this.snapshot()
+      }
+    } finally {
+      this.observers.delete(observer)
+      signal.removeEventListener('abort', observer)
+    }
   }
 
   /**
-   * Explicitly cancel provider preparation without tying it to a browser connection.
-   * @param id - exact registered provider identity.
-   * @returns after the preparation task settles.
-   */
-  async cancelPreparation(id: SynthesisProviderId): Promise<void> {
-    const registration = this.providers.get(id)
-    if (!registration) throw new Error(`Synthesis provider is unavailable: ${id}`)
-    await registration.provider.preparation?.cancel()
-  }
-
-  /**
-   * Apply composition defaults and capture the selected provider. Missing providers and unsupported languages fail explicitly.
-   * @param request - text and optional selection.
+   * Apply the configured provider and the voice preference, and capture both. A missing provider, a text over the
+   * provider's limit, and a named voice the provider does not offer fail explicitly.
+   * @param request - complete text to speak and optionally its voice.
    * @returns provider-pinned input for synthesize().
    */
   resolve(request: SynthesisRequest): SynthesisSpec {
-    const id = request.providerId ?? this.config.defaultProvider.get() as SynthesisProviderId
-    const language = request.language ?? this.config.language.get()
-    return { provider: this.selectedProvider(id, language), text: request.text, language }
+    const provider = this.selectedProvider()
+    const { id, maxCharacters } = provider.info
+    if (request.text.length > maxCharacters) {
+      throw new Error(`Speech synthesis provider ${id} accepts at most ${maxCharacters} characters, got ${request.text.length}`)
+    }
+    const voice = request.voice === undefined ? this.voiceOf(provider) : this.offered(provider, request.voice)
+    return { provider, text: request.text, voice }
   }
 
   /**
-   * Execute exactly the resolved provider; no fallback sends text elsewhere.
+   * Speak through exactly the resolved provider; no fallback sends text elsewhere. A stream nobody pulls holds no
+   * provider call: withdrawal aborts the provider's signal and joins only calls in flight.
    * @param spec - resolved input; a withdrawn or replaced registration is rejected.
    * @param signal - caller cancellation.
-   * @returns final audio after provider settlement.
+   * @returns the provider's audio; pulls after cancellation or withdrawal reject.
    */
-  async synthesize(spec: SynthesisSpec, signal: AbortSignal): Promise<SynthesisOutput> {
+  synthesize(spec: SynthesisSpec, signal: AbortSignal): AsyncIterable<Uint8Array> {
     signal.throwIfAborted()
     const registration = this.providers.get(spec.provider.info.id)
-    if (registration?.provider !== spec.provider) throw new Error('Resolved synthesis provider is no longer registered')
+    if (registration?.provider !== spec.provider) throw new Error('Resolved speech synthesis provider is no longer registered')
     const combined = AbortSignal.any([signal, registration.lifetime.signal])
-    const pending = Promise.resolve().then(() => {
-      combined.throwIfAborted()
-      return spec.provider.synthesize({ text: spec.text, language: spec.language }, combined)
-    })
-    registration.pending.add(pending)
-    try {
-      const result = await pending
-      combined.throwIfAborted()
-      return result
-    } finally {
-      registration.pending.delete(pending)
+    const source = spec.provider.synthesize({ text: spec.text, voice: spec.voice }, combined)[Symbol.asyncIterator]()
+    const joined = <T>(call: Promise<T>): Promise<T> => {
+      registration.calls.add(call)
+      const settled = (): void => { registration.calls.delete(call) }
+      call.then(settled, settled)
+      return call
     }
+    const stream: AsyncIterableIterator<Uint8Array> = {
+      [Symbol.asyncIterator]: () => stream,
+      next: () => joined((async () => {
+        combined.throwIfAborted()
+        const result = await source.next()
+        combined.throwIfAborted()
+        return result
+      })()),
+      return: () => joined((async () => {
+        await source.return?.()
+        return { done: true as const, value: undefined }
+      })()),
+    }
+    return stream
   }
 }

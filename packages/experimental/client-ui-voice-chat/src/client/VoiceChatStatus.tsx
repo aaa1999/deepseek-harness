@@ -1,7 +1,7 @@
 /** Expanded call status row under the composer while a voice chat is active. */
 import { useEffect } from 'react'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, IconStopFillRegular, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button, IconStopFillRegular, StateDot } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { VoiceChatInjected } from './mount.ts'
 import { NS, type VoiceChatKey } from './locales.ts'
 import type { VoiceChatPhase } from './chat.ts'

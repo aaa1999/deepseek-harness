@@ -40,9 +40,9 @@
     "@deepseek-ai/dsh-experimental-speech-to-text": "workspace:*",
     "@deepseek-ai/dsh-experimental-speech-to-text-sensevoice": "workspace:*",
     "@deepseek-ai/dsh-experimental-api-speech-to-text": "workspace:*",
-    "@deepseek-ai/dsh-text-to-speech": "workspace:*",
-    "@deepseek-ai/dsh-text-to-speech-sherpaonnx": "workspace:*",
-    "@deepseek-ai/dsh-api-text-to-speech": "workspace:*",
+    "@deepseek-ai/dsh-voice-synthesis": "workspace:*",
+    "@deepseek-ai/dsh-voice-synthesis-sherpaonnx": "workspace:*",
+    "@deepseek-ai/dsh-api-voice-synthesis": "workspace:*",
     "@deepseek-ai/dsh-client-ui-voice-chat": "workspace:*"
   },
   "peerDependencies": {

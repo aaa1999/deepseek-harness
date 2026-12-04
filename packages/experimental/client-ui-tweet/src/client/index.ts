@@ -13,7 +13,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import remote from '@deepseek-ai/dsh-client-ui-tweet/remote'
 import { TweetPanelIcon } from './TweetPanelIcon.tsx'
 import { TweetPage } from './TweetPage.tsx'
-import { type TweetsLocaleKey, en, NS, zh } from './locales.ts'
+import { de, en, es, fr, ja, NS, pt, ru, type TweetsLocaleKey, zh } from './locales.ts'
 import { Tweets } from './tweets.ts'
 
 /** Services required before the panel registers. */
@@ -39,7 +39,7 @@ export { Tweets }
  */
 export async function apply(ctx: Context): Promise<() => Promise<void>> {
   const unmountRemote = await ctx.remote.$mount(remote)
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'tweet: dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'tweet: dictionaries')
   const t = ctx.locale.bind(NS)
   let stopAccess: () => void = () => {}
   let disposeTweets: () => void = () => {}

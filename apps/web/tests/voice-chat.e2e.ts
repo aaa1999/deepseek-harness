@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url'
 import { chromium, type Browser } from 'playwright'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import type { SpeechInput, SpeechProviderId } from '@deepseek-ai/dsh-experimental-speech-to-text/types'
-import type { SynthesisInput, SynthesisProviderId } from '@deepseek-ai/dsh-text-to-speech/types'
+import type { VoiceSynthesisInput, VoiceSynthesisProviderId } from '@deepseek-ai/dsh-voice-synthesis/types'
 import type {} from '@deepseek-ai/dsh-experimental-speech-to-text'
-import type {} from '@deepseek-ai/dsh-text-to-speech'
+import type {} from '@deepseek-ai/dsh-voice-synthesis'
 import { fixtureUserPrompts, launchWebScaffold, watchConsole, type WebScaffold } from './scaffold.ts'
 import { connectFreshWorkspace, newEnglishPage } from './support.ts'
 
@@ -49,7 +49,7 @@ it('listens continuously, auto-submits the transcript, and reads the reply aloud
     }
   })
   const overlay = join(scratch, 'voice-chat.patch.yml')
-  await writeFile(overlay, '- id: speech-to-text-sensevoice\n  disabled: true\n- id: text-to-speech-sherpaonnx\n  disabled: true\n')
+  await writeFile(overlay, '- id: speech-to-text-sensevoice\n  disabled: true\n- id: voice-synthesis-sherpaonnx\n  disabled: true\n')
   const prompt = fixtureUserPrompts(await readFile(fixture, 'utf8'))[0]!
   const prefix = 'Use the bash tool to '
   const scaffold = await launchWebScaffold({ profile: { packages: [{ dir: bundle, enabled: true }] },
@@ -68,12 +68,12 @@ it('listens continuously, auto-submits the transcript, and reads the reply aloud
     }))
   } })
   const silentWave = wave48k(0, 0.1)
-  const synthesize = vi.fn(async (_input: SynthesisInput) => ({
+  const synthesize = vi.fn(async (_input: VoiceSynthesisInput) => ({
     audio: Buffer.from(silentWave, 'base64'), audioSeconds: 0.1, synthesisSeconds: 0.001,
   }))
-  await scaffold.ctx.plugin({ inject: ['textToSpeech'], apply(ctx) {
-    ctx.effect(() => ctx.textToSpeech.register({
-      info: { id: 'vits-melo-local' as SynthesisProviderId, name: 'Mock synthesizer', location: 'host-local', languages: ['auto'] },
+  await scaffold.ctx.plugin({ inject: ['voiceSynthesis'], apply(ctx) {
+    ctx.effect(() => ctx.voiceSynthesis.register({
+      info: { id: 'vits-melo-local' as VoiceSynthesisProviderId, name: 'Mock synthesizer', location: 'host-local', languages: ['auto'] },
       synthesize,
     }))
   } })

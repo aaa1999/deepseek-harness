@@ -1,7 +1,7 @@
 /** The notes column: one card per text highlight and screenshot question. */
 import { useMemo, useState } from 'react'
-import { MarkdownText, type MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { MarkdownText, type MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ExplainKind, PdfAnnotation } from '@deepseek-ai/dsh-pdf-reader/types'
 import type { ShotStream, TextStream } from './controller.ts'
 import { COLOR_FILL, HIGHLIGHT_COLORS, type PdfReaderInjected } from './contract.ts'

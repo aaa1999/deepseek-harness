@@ -4,7 +4,7 @@
  * picker render, each returning the generated Remote result.
  */
 
-import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { RemoteResult } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ForkNodeResult, SessionNode, SessionNodeId } from '@deepseek-ai/dsh-session-node/client'
 

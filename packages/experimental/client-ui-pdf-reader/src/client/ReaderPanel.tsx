@@ -1,5 +1,5 @@
 /** The PDF main panel: switches the bookshelf and the open document's reader. */
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PdfReaderInjected } from './contract.ts'
 import { NS } from './locales.ts'
 import { LibraryView } from './LibraryView.tsx'

@@ -48,10 +48,10 @@
       "path": "../speech-to-text"
     },
     {
-      "path": "../api-text-to-speech"
+      "path": "../api-voice-synthesis"
     },
     {
-      "path": "../text-to-speech"
+      "path": "../voice-synthesis"
     },
     {
       "path": "../../api/gateway/tsconfig.client.json"

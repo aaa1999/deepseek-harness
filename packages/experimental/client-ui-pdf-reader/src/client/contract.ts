@@ -1,5 +1,5 @@
 /** Slot and menu faces shared by the PDF reader client modules. */
-import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ContextMenuTarget, MenuPoint } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { ExplainKind, HighlightColor, ShotRect } from '@deepseek-ai/dsh-pdf-reader/types'
 import type { PdfReaderState } from './controller.ts'

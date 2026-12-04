@@ -9,7 +9,7 @@
  */
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -25,7 +25,7 @@ import { HeroNodePicker } from './HeroNodePicker.tsx'
 import { SaveTurnNodeButton } from './SaveTurnNodeButton.tsx'
 import { SessionNodeDock } from './SessionNodeDock.tsx'
 import { SessionNodeSection } from './SessionNodeSection.tsx'
-import { en, zh } from './locales.ts'
+import { de, en, es, fr, ja, pt, ru, zh } from './locales.ts'
 import type { SessionNodeSave } from './slots.ts'
 
 /** Dictionary namespace owned by this plugin. */
@@ -63,7 +63,7 @@ export const inject = ['remote', 'slots', 'locale', 'uiWorkspace']
 function registerSurfaces(scope: ClientContext): void {
   const nodes = scope.remote.sessionNodes
   const nodeRevision = createNodeRevision()
-  scope.effect(() => scope.locale.register(NS, { zh, en }), 'session-node-ui: dictionaries')
+  scope.effect(() => scope.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'session-node-ui: dictionaries')
 
   const saveFor = (sessionId: SessionId): SessionNodeSave => (title, atSeq) =>
     nodes.save({

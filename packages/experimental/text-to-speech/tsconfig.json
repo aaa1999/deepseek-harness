@@ -9,13 +9,13 @@
   ],
   "references": [
     {
+      "path": "../../util/brand"
+    },
+    {
       "path": "../../../vendor/schemastery"
     },
     {
       "path": "../../../vendor/cordis"
-    },
-    {
-      "path": "../../util/brand"
     },
     {
       "path": "../../settings/settings"

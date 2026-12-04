@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Síntesis de voz",
-    "description": "Gestione la síntesis de voz y seleccione un servicio de voz."
+    "description": "Envía el texto de lectura a un servicio de síntesis de voz."
   }
 }

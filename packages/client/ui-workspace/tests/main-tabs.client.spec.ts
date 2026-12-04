@@ -197,7 +197,7 @@ async function bench(options: BenchOptions = {}) {
   ctx.provide('uiSession', { sessionStatus: status } as never)
   const service = new UiWorkspaceService(
     ctx, { pick: vi.fn(), list: vi.fn(), createDirectory: vi.fn() }, workspaces, sessions,
-    { pinSessionOrder: vi.fn() }, vi.fn(), createSnapshotStore<number | undefined>(10),
+    { pinSessionOrder: vi.fn(), placeForkOrder: vi.fn() }, vi.fn(), createSnapshotStore<number | undefined>(10),
   )
   const controller = new MainTabsController(ctx, service, sessions, workspaces)
   ctx.effect(() => controller.start(), 'main-tabs spec')

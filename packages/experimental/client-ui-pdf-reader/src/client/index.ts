@@ -15,9 +15,9 @@ import type { PdfReaderInjected, PdfSelectionValue, ShotAsk } from './contract.t
 import { ReaderController } from './controller.ts'
 import { PanelIcon } from './PanelIcon.tsx'
 import { ReaderPanel } from './ReaderPanel.tsx'
-import { en, NS, zh, type PdfReaderKey } from './locales.ts'
+import { de, en, es, fr, ja, NS, pt, ru, zh, type PdfReaderKey } from './locales.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** PDF reader panel copy. */
     'pdf.reader': PdfReaderKey
@@ -45,7 +45,7 @@ export const inject = ['remote', 'slots', 'locale']
  * @returns disposer joining the Remote withdrawal and the UI effects.
  */
 export async function apply(ctx: ClientContext): Promise<() => Promise<void>> {
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'client-ui-pdf-reader: dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'client-ui-pdf-reader: dictionaries')
   const t = ctx.locale.bind(NS)
   const disposeRemote = await ctx.remote.$mount(pdfReaderRemote)
   const ui = ctx.inject(['remote.pdfReader', 'slots', 'locale', 'contextMenus', 'remoteAccess'], (scope: ClientContext) => {

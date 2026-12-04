@@ -15,7 +15,7 @@ import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/clien
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 
 const REMOTE: TypertRemoteContribution = { package: '@deepseek-ai/dsh-experimental-api-speech-to-text', descriptors: [] }
-const SYNTHESIS: TypertRemoteContribution = { package: '@deepseek-ai/dsh-api-text-to-speech', descriptors: [] }
+const SYNTHESIS: TypertRemoteContribution = { package: '@deepseek-ai/dsh-api-voice-synthesis', descriptors: [] }
 
 vi.mock('../src/client/readiness.ts', () => ({ observeReadiness: () => ({
   state: createSnapshotStore({ speech: null, synthesis: null, connected: true, error: null }), dispose: async () => {},

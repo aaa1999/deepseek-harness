@@ -1,7 +1,7 @@
 /** The bookshelf view: import, shelf grid, per-book continue and remove, and settings. */
 import { useEffect, useRef, useState } from 'react'
-import { FileTypeIcon } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { FileTypeIcon } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { BookRow } from '@deepseek-ai/dsh-pdf-reader/types'
 import type { PdfReaderInjected } from './contract.ts'
 import { NS } from './locales.ts'

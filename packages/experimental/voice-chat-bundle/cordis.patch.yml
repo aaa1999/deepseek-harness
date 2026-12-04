@@ -9,15 +9,15 @@
         dataRoot: !!js dshHomePath('speech-to-text', 'sensevoice')
     - id: api-speech-to-text
       name: '@deepseek-ai/dsh-experimental-api-speech-to-text'
-    - id: text-to-speech
-      name: '@deepseek-ai/dsh-text-to-speech'
+    - id: voice-synthesis
+      name: '@deepseek-ai/dsh-voice-synthesis'
       config:
         defaultProvider: vits-melo-local
-    - id: text-to-speech-sherpaonnx
-      name: '@deepseek-ai/dsh-text-to-speech-sherpaonnx'
+    - id: voice-synthesis-sherpaonnx
+      name: '@deepseek-ai/dsh-voice-synthesis-sherpaonnx'
       config:
-        dataRoot: !!js dshHomePath('text-to-speech', 'vits-melo')
-    - id: api-text-to-speech
-      name: '@deepseek-ai/dsh-api-text-to-speech'
+        dataRoot: !!js dshHomePath('voice-synthesis', 'vits-melo')
+    - id: api-voice-synthesis
+      name: '@deepseek-ai/dsh-api-voice-synthesis'
     - id: ui-voice-chat
       name: '@deepseek-ai/dsh-client-ui-voice-chat'

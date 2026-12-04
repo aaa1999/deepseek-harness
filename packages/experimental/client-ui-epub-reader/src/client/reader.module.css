@@ -331,14 +331,9 @@
   scrollbar-width: thin;
 }
 
-/* Paper mode: a warm tint for long reading, off-white on light themes… */
+/* Paper mode: a warm tint for long reading — off-white on light themes, warm near-black (never pure black) on dark. */
 .reading[data-paper='on'] {
-  background: #f7f1e5;
-}
-
-/* …and warm near-black on dark themes, never pure black. */
-body[data-ds-dark-theme] .reading[data-paper='on'] {
-  background: #211d15;
+  background: light-dark(#f7f1e5, #211d15);
 }
 
 /*

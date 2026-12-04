@@ -7,11 +7,11 @@
  */
 
 import { useEffect, useState } from 'react'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
   IconBranchOutlineRegular, IconChevronDownOutlineRegular, Menu,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionNode, SessionNodeId } from '@deepseek-ai/dsh-session-node/client'
 import type { HeroNodePickerInjected } from './slots.ts'
 import { nodesInWorkspaceScope } from './node-scope.ts'

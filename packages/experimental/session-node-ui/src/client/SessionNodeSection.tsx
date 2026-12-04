@@ -12,11 +12,11 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import clsx from 'clsx'
-import type { GlobalStandardProps, InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { GlobalStandardProps, InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
   IconEditOutlineRegular, IconPinOutlineRegular, IconTrashOutlineRegular,
   IconTriangleRightFillRegular, InlineEditor, Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionNode, SessionNodeId } from '@deepseek-ai/dsh-session-node/client'
 import type { SessionNodeSectionInjected } from './slots.ts'
 import { nodesInWorkspaceScope } from './node-scope.ts'

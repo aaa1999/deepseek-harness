@@ -1,5 +1,5 @@
 /** The Reading main panel: switches the bookshelf and the open book's reader. */
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { EpubReaderInjected } from './contract.ts'
 import { NS } from './locales.ts'
 import { LibraryView } from './LibraryView.tsx'

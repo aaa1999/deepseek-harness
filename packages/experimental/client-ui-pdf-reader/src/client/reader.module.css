@@ -372,12 +372,9 @@
   overflow: auto;
   padding: 32px 24px 96px;
   scrollbar-width: thin;
-  background:
-    color-mix(in srgb, var(--dsw-alias-label-primary, currentColor) 6%, transparent);
-}
-
-body[data-ds-dark-theme] .reading {
-  background: color-mix(in srgb, var(--dsw-alias-label-primary, currentColor) 14%, transparent);
+  background: light-dark(
+    color-mix(in srgb, var(--dsw-alias-label-primary, currentColor) 6%, transparent),
+    color-mix(in srgb, var(--dsw-alias-label-primary, currentColor) 14%, transparent));
 }
 
 .reading:focus-visible {

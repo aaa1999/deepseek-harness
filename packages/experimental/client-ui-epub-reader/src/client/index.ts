@@ -15,9 +15,9 @@ import type { EpubReaderInjected, EpubSelectionValue } from './contract.ts'
 import { ReaderController } from './controller.ts'
 import { PanelIcon } from './PanelIcon.tsx'
 import { ReaderPanel } from './ReaderPanel.tsx'
-import { en, NS, zh, type EpubReaderKey } from './locales.ts'
+import { de, en, es, fr, ja, NS, pt, ru, zh, type EpubReaderKey } from './locales.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Reading panel copy. */
     'epub.reader': EpubReaderKey
@@ -38,7 +38,7 @@ export const inject = ['remote', 'slots', 'locale']
  * @returns disposer joining the Remote withdrawal and the UI effects.
  */
 export async function apply(ctx: ClientContext): Promise<() => Promise<void>> {
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'client-ui-epub-reader: dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'client-ui-epub-reader: dictionaries')
   const t = ctx.locale.bind(NS)
   const disposeRemote = await ctx.remote.$mount(epubReaderRemote)
   const ui = ctx.inject(['remote.epubReader', 'slots', 'locale', 'contextMenus', 'remoteAccess'], (scope: ClientContext) => {
