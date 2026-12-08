@@ -93,6 +93,12 @@ export function SessionNodeSection({
     await run(() => fork(id))
   }, [fork, run])
 
+  const changeDraft = useCallback((draft: string): void => {
+    setEditing(current => current === null ? current : { id: current.id, draft })
+  }, [])
+  const saveRename = useCallback(() => { void handleRename() }, [handleRename])
+  const cancelEditing = useCallback(() => { setEditing(null) }, [])
+
   const title = t('section.title')
 
   if (!wide) {
@@ -135,9 +141,9 @@ export function SessionNodeSection({
                 key={node.id}
                 value={editing.draft}
                 label={t('section.rename')}
-                onChange={(draft) => { setEditing({ id: node.id, draft }) }}
-                onSave={() => { void handleRename() }}
-                onCancel={() => { setEditing(null) }}
+                onChange={changeDraft}
+                onSave={saveRename}
+                onCancel={cancelEditing}
                 className={clsx(css.sectionEditor)}
               />
             ) : (

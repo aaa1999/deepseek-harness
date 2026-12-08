@@ -368,7 +368,7 @@ export function ReaderView({
   }
 
   /** Retry one saved screenshot: jump to its page first, then re-ask with a fresh crop. */
-  const retryShot = (id: string): void => {
+  const retryShot = useCallback((id: string): void => {
     if (open === null) return
     const shot = annotations.find(row => row.kind === 'shot' && row.id === id)
     if (shot === undefined || shot.kind !== 'shot') return
@@ -386,10 +386,10 @@ export function ReaderView({
       if (encoded !== null) retryShotAnnotation(id, { pngBase64: encoded, question: shot.question })
     })()
     void run
-  }
+  }, [annotations, boxSize, open, retryShotAnnotation, selectPage])
 
   /** Jump one annotation's page into view and scroll its text back into sight. */
-  const locate = (id: string): void => {
+  const locate = useCallback((id: string): void => {
     const annotation = annotations.find(row => row.id === id)
     if (annotation === undefined || open === null) return
     if (annotation.page !== open.page) selectPage(annotation.page)
@@ -400,7 +400,7 @@ export function ReaderView({
       const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
       target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
     }
-  }
+  }, [annotations, open, selectPage, text])
 
   if (open === null) return <div className={css.reader}><p className={css.hint}>{t('pageLoading')}</p></div>
 

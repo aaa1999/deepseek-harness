@@ -282,6 +282,14 @@ export function PendingSteeringBubble({ content, loadImage, renderFactorySlot, t
   renderFactorySlot: PropsRenderFactories['renderFactorySlot']
   t: ChatViewSlotProps['t']
 } & Pick<ChatNodeOwnerProps, 'loadImage'>): ReactNode {
+  const renderActions = useCallback((text: string) => (
+    <MessageIconActions
+      text={text}
+      clock="start"
+      className={css.actions}
+      t={t}
+    />
+  ), [t])
   return (
     <UserStyleBubble
       node={UNDECORATED_ROW}
@@ -290,14 +298,7 @@ export function PendingSteeringBubble({ content, loadImage, renderFactorySlot, t
       renderFactorySlot={renderFactorySlot}
       loadImage={loadImage}
       pending
-      actions={text => (
-        <MessageIconActions
-          text={text}
-          clock="start"
-          className={css.actions}
-          t={t}
-        />
-      )}
+      actions={renderActions}
     />
   )
 }
@@ -335,6 +336,15 @@ export function PendingSubmissionBubble({ submission, loadImage, renderFactorySl
       : { type: 'file', file: attachment.value }),
     [submission.attachments],
   )
+  const renderActions = useCallback((text: string) => (
+    <MessageIconActions
+      text={text}
+      time={submission.time}
+      clock="start"
+      className={css.actions}
+      t={t}
+    />
+  ), [submission.time, t])
   return (
     <UserStyleBubble
       node={UNDECORATED_ROW}
@@ -345,15 +355,7 @@ export function PendingSubmissionBubble({ submission, loadImage, renderFactorySl
       loadImage={loadImage}
       pending={submission.placement === 'steering'}
       echo
-      actions={text => (
-        <MessageIconActions
-          text={text}
-          time={submission.time}
-          clock="start"
-          className={css.actions}
-          t={t}
-        />
-      )}
+      actions={renderActions}
     />
   )
 }
@@ -366,10 +368,12 @@ export function PendingSubmissionBubble({ submission, loadImage, renderFactorySl
  * bubble without asking for it.
  */
 export const UserMessageNodeView = memo(function UserMessageNodeView({
-  node, renderFactorySlot, loadImage, renderSlotChain, t, amendAt, sendAsTurn, useSession, useAccess,
+  node, renderFactorySlot, loadImage, renderSlotChain, renderSlot, t, amendAt, sendAsTurn, useSession, useAccess,
 }: ChatNodeViewProps<'user' | 'steering'> & {
   /** Bound by the `user` keyed registration, the only entry that declares the seat. */
   renderSlotChain: PropsRenderSlots<'conversation.chat.user.before'>['renderSlotChain']
+  /** Bound by the `user` keyed registration, the only entry that declares the action list. */
+  renderSlot: PropsRenderSlots<'conversation.chat.user-actions'>['renderSlot']
 }) {
   const data = node.data
   const [draft, setDraft] = useState<string | null>(null)
@@ -378,17 +382,37 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
   // turn boundary; the Host stays authoritative over paused-Session cases.
   const running = useSession(session => session.running)
   const editable = amendAllowed && !running && data.messageId !== undefined
-  const commit = (): void => {
+  const startEdit = useCallback((): void => {
+    setDraft(contentParts(data.content).text)
+  }, [data.content])
+  const commit = useCallback((): void => {
     const revises = data.messageId
     const text = draft?.trim() ?? ''
     setDraft(null)
     if (revises !== undefined && text !== '') amendAt(revises, [{ type: 'text', text }])
-  }
-  const sendAsNew = (): void => {
+  }, [amendAt, data.messageId, draft])
+  const sendAsNew = useCallback((): void => {
     const text = draft?.trim() ?? ''
     setDraft(null)
     if (text !== '') sendAsTurn(text)
-  }
+  }, [draft, sendAsTurn])
+  const cancelEdit = useCallback((): void => { setDraft(null) }, [])
+  // A steering row shares the renderer without the action list; a synthetic projection names no durable message.
+  const userActions = node.kind === 'user' && data.messageId !== undefined
+    ? renderSlot('conversation.chat.user-actions', { messageId: data.messageId })
+    : null
+  const renderActions = useCallback((text: string) => (
+    <MessageIconActions
+      text={text}
+      time={data.time}
+      clock="start"
+      className={css.actions}
+      extraActions={userActions}
+      t={t}
+      onEdit={amendAllowed ? startEdit : undefined}
+      editUnavailable={amendAllowed && !editable}
+    />
+  ), [data.time, t, userActions, amendAllowed, editable, startEdit])
   return (
     <UserStyleBubble
       node={node}
@@ -409,7 +433,7 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
               label={t('message.amend.editor')}
               onChange={setDraft}
               onSave={commit}
-              onCancel={() => { setDraft(null) }}
+              onCancel={cancelEdit}
             />
             <div className={css.amendHintRow}>
               <span className={css.amendHint}>{t('message.amend.hint')}</span>
@@ -420,17 +444,7 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
           </div>
         ),
       }}
-      actions={text => (
-        <MessageIconActions
-          text={text}
-          time={data.time}
-          clock="start"
-          className={css.actions}
-          t={t}
-          onEdit={amendAllowed ? () => { setDraft(contentParts(data.content).text) } : undefined}
-          editUnavailable={amendAllowed && !editable}
-        />
-      )}
+      actions={renderActions}
     />
   )
 })
@@ -501,12 +515,13 @@ export const TurnMaxTokensNodeView = memo(function TurnMaxTokensNodeView({ t }: 
 /** Explicit unknown-surface keyed Chat renderer. */
 export const UnknownNodeView = memo(function UnknownNodeView({ node, t }: ChatNodeViewProps<'unknown'>) {
   const data = node.data
+  const truncatedLabel = useCallback((total: number) => t('json.truncated', { total }), [t])
   return (
     <div className={css.contextRow}>
       <JsonBlock
         label={t('message.unknownSurface', { type: data.type })}
         payload={data.data}
-        truncatedLabel={total => t('json.truncated', { total })}
+        truncatedLabel={truncatedLabel}
       />
     </div>
   )

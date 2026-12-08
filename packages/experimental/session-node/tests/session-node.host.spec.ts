@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Storage from '@deepseek-ai/dsh-storage'
 import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
-import { SessionId, SessionLogOffset, SessionSeq, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { checkSessionLog, SessionId, SessionLogOffset, SessionSeq, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import type { SessionObservation } from '@deepseek-ai/dsh-session-query'
 import SessionNodeService from '../src/index.ts'
@@ -42,6 +43,7 @@ function observation(sessionId: SessionId): SessionObservation {
     inheritedEventCount: SessionLogOffset(0),
     events: closedTurnEvents(),
     cursor: SessionSeq(2),
+    data: new ArraySessionData(checkSessionLog(header.id, header, undefined, undefined, 'snapshot')).readonlyView(),
     retain: () => cut,
     [Symbol.dispose]: () => {},
   }

@@ -8,8 +8,8 @@ import { createChatScrollFixture } from './chat-scroll-fixture.ts'
 import { launchWebScaffold, seedSession, watchConsole, type WebScaffold } from './scaffold.ts'
 import { newEnglishPage, saveFailureShot } from './support.ts'
 
-const FIRST = createChatScrollFixture({ markerPrefix: 'MAIN_TABS_A', title: 'MAIN_TABS_A session', turns: 2 })
-const SECOND = createChatScrollFixture({ markerPrefix: 'MAIN_TABS_B', title: 'MAIN_TABS_B session', turns: 2 })
+const FIRST = await createChatScrollFixture({ markerPrefix: 'MAIN_TABS_A', title: 'MAIN_TABS_A session', turns: 2 })
+const SECOND = await createChatScrollFixture({ markerPrefix: 'MAIN_TABS_B', title: 'MAIN_TABS_B session', turns: 2 })
 
 async function openSeededSession(page: Page, marker: string): Promise<void> {
   const searchButton = page.getByRole('button', { name: 'Search sessions' })

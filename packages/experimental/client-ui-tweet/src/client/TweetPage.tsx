@@ -8,7 +8,7 @@
  * with an expand control, and the feed always shows the newest post first.
  */
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ClipboardEvent as ReactClipboardEvent, ReactNode } from 'react'
 import { ImageLightbox } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { HostObservable, InjectFace, PropsLocale, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -335,6 +335,7 @@ function PostImages({ post, tweet, t }: {
   readonly t: TranslateNS<typeof NS>
 }): ReactNode {
   const [open, setOpen] = useState<TweetImageRef | null>(null)
+  const closeLightbox = useCallback((): void => { setOpen(null) }, [])
   const openUrl = open === null ? null : tweet.imageUrl(open) ?? null
   return (
     <div className={post.images.length === 1 ? css.singleImage : css.images}>
@@ -359,7 +360,7 @@ function PostImages({ post, tweet, t }: {
             src={openUrl}
             alt={open?.name ?? ''}
             labels={{ dialog: t('image.dialog'), close: t('image.close') }}
-            onClose={() => { setOpen(null) }}
+            onClose={closeLightbox}
           />
         )
         : null}

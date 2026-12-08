@@ -22,7 +22,7 @@ import type { ModelSelectionProjection } from '@deepseek-ai/dsh-agent/types'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
 import type { CommandContribution, PopupSelectSpec, SelectOption } from '@deepseek-ai/dsh-client-ui-commands/client'
-import type { ModelProviderGroup } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelProviderGroup } from '@deepseek-ai/dsh-api-settings-controller/types'
 import type { SubagentAddress, SubagentSelectModelRequest } from '@deepseek-ai/dsh-subagent/client'
 import type { ModelSelectInjected } from '../src/client/slots.ts'
 import { apply, inject } from '../src/client/index.ts'
@@ -97,8 +97,8 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
     ++seq
     return Promise.resolve({ ok: true as const, value: { selected } })
   }
-  const sessionRemote = {
-    modelCatalog: () => {
+  const modelsRemote = {
+    catalog: () => {
       calls.models += 1
       if (catalogFailure) return Promise.reject(new Error('catalog offline'))
       return Promise.resolve({
@@ -111,6 +111,8 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
         },
       })
     },
+  }
+  const sessionRemote = {
     selectModel: async (payload: SessionSelectModelRequest) => {
       calls.select += 1
       lastSelection = payload
@@ -134,7 +136,10 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
       return result
     },
   }
-  const remote = Object.assign(new TestRemote(ctx), { session: sessionRemote, settings: settingsRemote, subagents: subagentRemote })
+  const remote = Object.assign(new TestRemote(ctx), {
+    session: sessionRemote, settings: settingsRemote, subagents: subagentRemote, models: modelsRemote,
+  })
+  ctx.reflect.provide('remote.models', modelsRemote)
   ctx.reflect.provide('remote.session', sessionRemote)
   ctx.reflect.provide('remote.settings', settingsRemote)
   ctx.reflect.provide('remote.subagents', subagentRemote)

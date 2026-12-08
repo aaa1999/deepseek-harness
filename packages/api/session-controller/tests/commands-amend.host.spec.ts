@@ -4,11 +4,12 @@ import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent, Inbox } from '@deepseek-ai/dsh-agent'
 import { createSystemMessage, createUserMessage, MessageId } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiSessionAgentController } from '../src/agent.ts'
 import { SessionCommandController } from '../src/commands.ts'
-import { createInboxStub, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createInboxStub, createLiveSession, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { SessionAmendCorrelation, SessionAmendRequest, SessionRequestId } from '../src/types.ts'
 import { installSessionReadTestServices } from './test-remote.ts'
 
@@ -34,7 +35,8 @@ async function amendHarness(status: 'idle' | 'running', owned = false): Promise<
   await ctx.plugin(TypertRegistry)
   await installSessionReadTestServices(ctx)
   const sessionId = SessionId('amend-session')
-  const session = ctx.sessions.create(sessionId, {
+  const session = await createLiveSession(ctx, {
+    id: sessionId,
     meta: {
       cwd: '/workspace',
       ...(owned ? { origin: 'subagent' as const, parentSession: SessionId('offline-parent') } : {}),

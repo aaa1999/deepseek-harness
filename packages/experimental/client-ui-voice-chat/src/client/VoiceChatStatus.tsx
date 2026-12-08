@@ -1,5 +1,5 @@
 /** Expanded call status row under the composer while a voice chat is active. */
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, IconStopFillRegular, StateDot } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { VoiceChatInjected } from './mount.ts'
@@ -33,6 +33,7 @@ export function VoiceChatStatus({ sessionId, useSession, end, retry, noteRunning
     return () => { clearInterval(timer) }
   }, [updateLevel])
   useEffect(() => () => { void end() }, [sessionId])
+  const stop = useCallback(() => { void end() }, [end])
   if (phase === 'off') return null
   const label = phase === 'failed' ? `${t('phase.failed')} ${failure}` : t(PHASE_KEYS[phase])
   return <div className={css.status} data-voice-chat-phase={phase}>
@@ -43,6 +44,6 @@ export function VoiceChatStatus({ sessionId, useSession, end, retry, noteRunning
     </span>
     {phase === 'failed' && <Button className={css.inlineAction} size="sm" type="button" onClick={retry}>{t('retry')}</Button>}
     <Button className={css.roundButton} size="sm" type="button" aria-label={t('end')}
-      onClick={() => { void end() }}><IconStopFillRegular size={14} /></Button>
+      onClick={stop}><IconStopFillRegular size={14} /></Button>
   </div>
 }

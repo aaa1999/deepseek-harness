@@ -80,6 +80,13 @@ export function SessionNodeDock({
 
   const current = visible.find(node => node.id === selectedInScope)
 
+  const saveNow = useCallback(() => { void handleSave() }, [handleSave])
+  const closeMenu = useCallback((): void => { setOpen(false) }, [])
+  const chooseFromMenu = useCallback((id: string): void => {
+    setSelected(id as SessionNodeId)
+    setOpen(false)
+  }, [])
+
   return (
     <div className={css.dock} data-session-node-dock>
       <span className={css.dockMark} aria-hidden="true"><IconPinOutlineRegular size={16} /></span>
@@ -91,12 +98,12 @@ export function SessionNodeDock({
         aria-label={t('dock.titlePlaceholder')}
         disabled={busy}
       />
-      <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void handleSave() }}>
+      <Button variant="ghost" size="sm" disabled={busy} onClick={saveNow}>
         {t('dock.save')}
       </Button>
       <Menu
         open={open && !busy}
-        onClose={() => { setOpen(false) }}
+        onClose={closeMenu}
         items={visible.map(node => ({
           id: node.id,
           label: (
@@ -107,7 +114,7 @@ export function SessionNodeDock({
           ),
         }))}
         selectedId={selectedInScope ?? undefined}
-        onSelect={(id) => { setSelected(id as SessionNodeId); setOpen(false) }}
+        onSelect={chooseFromMenu}
         align="end"
         portal
         className={`${css.menuAnchor} ${css.dockAnchor}`}

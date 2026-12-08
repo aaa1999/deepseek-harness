@@ -1,5 +1,5 @@
 /** The reading view: chapter body, chapter navigation, and the notes column. */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import DOMPurify from 'dompurify'
 import { IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -107,12 +107,12 @@ export function ReaderView({
   }, [annotations, open?.chapterIndex, open?.html])
 
   /** Scroll the reading column onto one annotation's range. */
-  const locate = (id: string): void => {
+  const locate = useCallback((id: string): void => {
     const annotation = annotations.find(row => row.id === id)
     if (annotation === undefined) return
     const range = rangeOf(text.current, annotation.start, annotation.end)
     range?.startContainer.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }
+  }, [annotations])
 
   /** The selection target of the shared context menu, or undefined outside the chapter body. */
   const capture = (): EpubSelectionValue | undefined => {

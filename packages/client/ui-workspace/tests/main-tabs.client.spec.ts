@@ -154,6 +154,7 @@ class FakeWorkspaces implements IWorkspaces {
   declare readonly insertSessionBefore: IWorkspaces['insertSessionBefore']
   declare readonly archiveSession: IWorkspaces['archiveSession']
   declare readonly unarchiveSession: IWorkspaces['unarchiveSession']
+  declare readonly archiveAllSessions: IWorkspaces['archiveAllSessions']
   declare readonly pinSession: IWorkspaces['pinSession']
   declare readonly unpinSession: IWorkspaces['unpinSession']
 

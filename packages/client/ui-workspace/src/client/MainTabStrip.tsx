@@ -7,7 +7,7 @@
  * every tab at once; while it is active the chips toggle their checkbox
  * instead of switching views. Nothing renders without an open view.
  */
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import clsx from 'clsx'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
@@ -65,39 +65,13 @@ export function MainTabStrip({
   // strip unmounts without open views.
   const [selecting, setSelecting] = useState(false)
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set())
-  if (tabs.length === 0) return null
-
-  const focusChip = (key: string): void => {
-    chips.current.get(key)?.focus()
-  }
-
-  const toggleChecked = (key: string): void => {
-    setChecked((previous) => {
-      const next = new Set(previous)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
-  }
-
-  const exitSelecting = (): void => {
+  const closeMenu = useCallback((): void => { setMenuOpen(false) }, [])
+  const exitSelecting = useCallback((): void => {
     setSelecting(false)
     setChecked(new Set())
     setMenuOpen(false)
-  }
-
-  const menuItems: readonly MenuEntry[] = selecting ? [
-    {
-      id: 'closeSelected', danger: true, disabled: checked.size === 0,
-      label: t('tabs.closeSelected', { n: String(checked.size) }),
-    },
-    { id: 'cancelSelect', label: t('tabs.cancelSelect') },
-  ] : [
-    { id: 'select', label: t('tabs.selectMode') },
-    { id: 'closeAll', danger: true, label: t('tabs.closeAll') },
-  ]
-
-  const onMenuSelect = (id: string): void => {
+  }, [])
+  const onMenuSelect = useCallback((id: string): void => {
     if (id === 'select') {
       setSelecting(true)
       setChecked(new Set())
@@ -115,7 +89,32 @@ export function MainTabStrip({
       return
     }
     exitSelecting()
+  }, [checked, closeMany, exitSelecting, tabs])
+  if (tabs.length === 0) return null
+
+  const focusChip = (key: string): void => {
+    chips.current.get(key)?.focus()
   }
+
+  const toggleChecked = (key: string): void => {
+    setChecked((previous) => {
+      const next = new Set(previous)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  const menuItems: readonly MenuEntry[] = selecting ? [
+    {
+      id: 'closeSelected', danger: true, disabled: checked.size === 0,
+      label: t('tabs.closeSelected', { n: String(checked.size) }),
+    },
+    { id: 'cancelSelect', label: t('tabs.cancelSelect') },
+  ] : [
+    { id: 'select', label: t('tabs.selectMode') },
+    { id: 'closeAll', danger: true, label: t('tabs.closeAll') },
+  ]
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>, index: number, key: string): void => {
     if (event.target !== event.currentTarget) return
@@ -225,7 +224,7 @@ export function MainTabStrip({
       </div>
       <Menu
         open={menuOpen}
-        onClose={() => { setMenuOpen(false) }}
+        onClose={closeMenu}
         onSelect={onMenuSelect}
         items={menuItems}
         align="end"
