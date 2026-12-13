@@ -6,7 +6,7 @@ import Storage from '@deepseek-ai/dsh-storage'
 import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 import { checkSessionLog, SessionId, SessionLogOffset, SessionSeq, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
-import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import { ReadonlyArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import type { SessionObservation } from '@deepseek-ai/dsh-session-query'
 import SessionNodeService from '../src/index.ts'
@@ -43,7 +43,11 @@ function observation(sessionId: SessionId): SessionObservation {
     inheritedEventCount: SessionLogOffset(0),
     events: closedTurnEvents(),
     cursor: SessionSeq(2),
-    data: new ArraySessionData(checkSessionLog(header.id, header, undefined, undefined, 'snapshot')).readonlyView(),
+    data: new ReadonlyArraySessionData(
+      checkSessionLog(header.id, header, undefined, undefined, 'snapshot'),
+      // The stub observation never reads projection state, so the bound service stays a placeholder.
+      {} as never,
+    ).readonlyView(),
     retain: () => cut,
     [Symbol.dispose]: () => {},
   }
