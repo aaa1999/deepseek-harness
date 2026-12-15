@@ -9,7 +9,7 @@ import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiSessionAgentController } from '../src/agent.ts'
 import { SessionCommandController } from '../src/commands.ts'
-import { createInboxStub, createLiveSession, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createInboxStub, createLiveSession, registerTestAgent, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { SessionAmendCorrelation, SessionAmendRequest, SessionRequestId } from '../src/types.ts'
 import { installSessionReadTestServices } from './test-remote.ts'
 
@@ -71,7 +71,7 @@ async function amendHarness(status: 'idle' | 'running', owned = false): Promise<
     followup,
     cancel: vi.fn(),
   } satisfies Agent
-  await ctx.agents.register(agent)
+  await registerTestAgent(ctx, agent)
   ctx.provide('workspaceRegistry', { get: () => undefined, list: () => [] } as never)
   ctx.provide('agentDefaultModel', {
     currentSelection: () => ({ provider: 'fixture', model: 'fixture-model' }),

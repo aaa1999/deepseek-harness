@@ -38,7 +38,6 @@ Promotion requires a named product role, documented public behavior and limitati
 |---|---|---|
 | [`office-frame-forwarding-bundle`](office-frame-forwarding-bundle/README.md) | Optional Desktop native read-only Office preview | — |
 | [`client-ui-office-frame-forwarding`](client-ui-office-frame-forwarding/README.md) | Authorized native read-only Office viewing | `ctx.officePreview` |
-| [`frame-forwarding`](frame-forwarding/README.md) | Native frame forwarding for Host plugins through Desktop shared textures | `ctx.frameForwarding` |
 | [`tool-session-query`](tool-session-query/README.md) | Workspace-authorized model session search, trace, and event reads | — |
 | [`session-search`](session-search/README.md) | Optional experimental global session search tools | — |
 | [`session-auto-resume`](session-auto-resume/README.md) | Optional resumption of the Sessions a Host restart interrupted, with a Web recovery card | `ctx.sessionAutoResume` |
@@ -62,6 +61,7 @@ Promotion requires a named product role, documented public behavior and limitati
 | [`cot-translation-bundle`](cot-translation-bundle/README.md) | Default-disabled reasoning translation composition | — |
 | [`speech-to-text`](speech-to-text/README.md) | Named speech recognition providers | `ctx.speechToText` |
 | [`speech-to-text-sensevoice`](speech-to-text-sensevoice/README.md) | Managed local SenseVoice inference | — |
+| [`speech-to-text-deepseek`](speech-to-text-deepseek/README.md) | DeepSeek cloud speech recognition through `/v1/tools/asr` | — |
 | [`api-speech-to-text`](api-speech-to-text/README.md) | Authenticated transient transcription Remote | `ctx.speechController` |
 | [`client-ui-voice-input`](client-ui-voice-input/README.md) | Microphone capture and guarded draft insertion | — |
 | [`client-ui-connectors`](client-ui-connectors/README.md) | Default-disabled Connectors tab of the Plugins page: lists, installs, and opens the official connectors and manages custom MCP servers | — |
@@ -81,11 +81,6 @@ Promotion requires a named product role, documented public behavior and limitati
 | [`tool-subagent-oar`](tool-subagent-oar/README.md) | Select a configured external agent for each delegated task | `ctx.tools` |
 | [`claude-code-mods`](claude-code-mods/README.md) | Run Claude Code mods as plugins: their hook chains on harness extension points and a band above the prompt | `ctx.claudeCodeMods` |
 | [`client-ui-claude-code-mods`](client-ui-claude-code-mods/README.md) | The Web band that draws a mod's tree above the prompt and sends button clicks back | — |
-| [CUA](cua/README.md) | Application/window objects, authorized execution, and permission controls. | `ctx.cuaAccess` |
-| [macOS CUA](cua-macos/README.md) | Swift native execution and platform preparation. | `ctx.computerUse` |
-| [Windows CUA](cua-windows/README.md) | Native application and window operations through Windows UI Automation. | `ctx.computerUse` |
-| [`cua-bundle`](cua-bundle/README.md) | Optional Computer Use switch for PTC sessions | — |
-| [`cua-mcp`](cua-mcp/README.md) | Computer Use as an MCP stdio server for external agent harnesses, served by the `cua-mcp` profile | — |
 | [`timeline`](timeline/README.md) | Task trees, progress bars, and interval reports for the current session | `ctx.timeline` |
 | [`computer-use-cua-driver-mcp`](computer-use-cua-driver-mcp/README.md) | Use an installed Cua Driver through MCP | `ctx.computerUse` |
 | [`computer-use-cua-driver-native`](computer-use-cua-driver-native/README.md) | Embed the Cua Driver native npm runtime | `ctx.computerUse` |
@@ -114,6 +109,8 @@ Promotion requires a named product role, documented public behavior and limitati
 | [`exec-host-ssh-config`](exec-host-ssh-config/README.md) | Contributes concrete OpenSSH aliases through the SSH provider | registers on `ctx.execHosts` |
 | [`exec-host`](exec-host/README.md) | Runs tool-owned functions in a daemon on another machine, with calls back to host handlers | `ctx.execHosts` |
 | [`exec-host-ssh`](exec-host-ssh/README.md) | Reaches the execution host daemon over OpenSSH with strict host-key checking | registers on `ctx.execHosts` |
+| [`tool-exec-host`](tool-exec-host/README.md) | Lets the model switch the host that tool calls run on among registered execution hosts | `ctx.toolExecHosts` |
+| [`client-ui-exec-host`](client-ui-exec-host/README.md) | Optional bundle adding a New Session option that chooses the execution host and directory for tool calls | `ctx.execHostOption` |
 | [`forge`](forge/README.md) | Code host provider registry with shared change request polling | `ctx.forge` |
 | [`forge-github`](forge-github/README.md) | GitHub provider that reads pull requests through the host GitHub CLI | registers a provider on `ctx.forge` |
 | [`forge-gitlab`](forge-gitlab/README.md) | GitLab provider that reads and writes merge requests through the host GitLab CLI | registers a provider on `ctx.forge` |
@@ -122,6 +119,21 @@ Promotion requires a named product role, documented public behavior and limitati
 | [`forge-bundle`](forge-bundle/README.md) | Default-disabled pull request and worktree panel composition | — |
 | [`client-ui-tweet`](client-ui-tweet/README.md) | Personal microblog panel: plain-text posts with separately laid out images inside a chosen workspace | `ctx.tweet` |
 | [`tweet-bundle`](tweet-bundle/README.md) | Default-disabled tweet panel composition | — |
+| [`voice-synthesis`](voice-synthesis/README.md) | Named experimental speech synthesis providers and cancellation ownership | `ctx.voiceSynthesis` |
+| [`voice-synthesis-sherpaonnx`](voice-synthesis-sherpaonnx/README.md) | Local vits-melo speech synthesis in a managed process | — |
+| [`api-voice-synthesis`](api-voice-synthesis/README.md) | Authenticated experimental speech synthesis for browser clients | `ctx.speechSynthesisController` |
+| [`client-ui-voice-chat`](client-ui-voice-chat/README.md) | Hold a realtime voice conversation with continuous capture and spoken replies | — |
+| [`voice-chat-bundle`](voice-chat-bundle/README.md) | Enable experimental voice chat from the plugin manager | — |
+| [`epub-reader`](epub-reader/README.md) | Host service that keeps an EPUB library, serves sanitized chapters to the browser, and streams selection treatments through the LLM service | `ctx.epubReaderController` |
+| [`client-ui-epub-reader`](client-ui-epub-reader/README.md) | Browser Reading panel: EPUB bookshelf, two-column reader with highlights, streaming note cards, and note capture | — |
+| [`epub-reader-bundle`](epub-reader-bundle/README.md) | Profile layer that mounts the EPUB library service and the browser Reading panel with a working treatment model route | — |
+| [`pdf-reader`](pdf-reader/README.md) | Host service that keeps a PDF library, serves books and annotations to the browser, and streams selection or screenshot treatments through the LLM service | `ctx.pdfReaderController` |
+| [`client-ui-pdf-reader`](client-ui-pdf-reader/README.md) | Browser PDF panel: bookshelf, single-page reader with highlights, streaming note cards, and screenshot questions served by the Host library | — |
+| [`pdf-reader-bundle`](pdf-reader-bundle/README.md) | Profile layer that mounts the PDF library service and the browser reader panel with a working treatment model route | — |
+| [`client-ui-web-capture`](client-ui-web-capture/README.md) | Browser relay and companion Chromium extension that file webpage snapshots into the PDF reader shelf | — |
+| [`web-capture-bundle`](web-capture-bundle/README.md) | Profile layer that mounts the PDF reader trio plus the browser relay that files companion-extension page snapshots into the PDF shelf | — |
+| [`session-node`](session-node/README.md) | Save a session checkpoint under its project and fork a new session from it later | `ctx.sessionNodes` |
+| [`session-node-ui`](session-node-ui/README.md) | Browser surfaces for saving session nodes and forking sessions from them | — |
 
 -----
 
