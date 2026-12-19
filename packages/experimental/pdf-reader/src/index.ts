@@ -9,6 +9,7 @@ import z from '@deepseek-ai/schemastery'
 import { isAbsolute } from 'node:path'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-attachment'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { defaultShotQuestion, MAX_QUESTION_CHARS, shotSystemPrompt, shotUserPrompt, systemPromptFor, userPromptFor, type PromptContext } from './prompts.ts'
@@ -50,6 +51,25 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'pdf/no-vision-model': { readonly reason: string }
     /** A treatment stream failed. */
     'pdf/explain-failed': { readonly reason: string }
+  }
+}
+
+/**
+ * A PDF library service failure that no stored file caused. `code` is always
+ * `PDF_READER_STORAGE_UNAVAILABLE`: neither the `dataRoot` config nor the
+ * profile context names a library directory, so set `dataRoot` or launch
+ * under a profile.
+ */
+export class PdfReaderError extends HarnessError {
+  override readonly code = 'PDF_READER_STORAGE_UNAVAILABLE'
+
+  /**
+   * @param message - names the missing setting and the safe next step.
+   * @param options - standard `cause` chaining.
+   */
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, 'PDF_READER_STORAGE_UNAVAILABLE', options)
+    this.name = 'PdfReaderError'
   }
 }
 
@@ -184,13 +204,16 @@ export default class PdfReaderController extends TypertRemoteService {
     })
   }
 
-  /** Data root: the configured path, else beside the running profile. */
+  /**
+   * Data root: the configured path, else beside the running profile.
+   * @throws {PdfReaderError} with `PDF_READER_STORAGE_UNAVAILABLE` when neither source names one.
+   */
   private resolveDataRoot(): string {
     if (this.config.dataRoot !== '') return this.config.dataRoot
     const profile = this.ctx.get('profileContext') as { dir?: string; home?: string } | undefined
     if (profile?.dir !== undefined) return `${profile.dir}/.pdf-reader`
     if (profile?.home !== undefined) return `${profile.home}/pdf-reader`
-    throw new Error('pdf-reader: no dataRoot configured and no profile context available')
+    throw new PdfReaderError('pdf-reader: no dataRoot configured and no profile context available')
   }
 
   /** One stored book as a browser row. */
@@ -499,7 +522,7 @@ export default class PdfReaderController extends TypertRemoteService {
         }
       }
     } catch (error) {
-      if (signal.aborted) throw signal.reason ?? new Error('cancelled')
+      if (signal.aborted) throw signal.reason
       const reason = error instanceof Error ? error.message : String(error)
       throw new RemoteError('pdf/explain-failed', reason, { reason })
     }
@@ -558,7 +581,7 @@ export default class PdfReaderController extends TypertRemoteService {
         }
       }
     } catch (error) {
-      if (signal.aborted) throw signal.reason ?? new Error('cancelled')
+      if (signal.aborted) throw signal.reason
       const reason = error instanceof Error ? error.message : String(error)
       throw new RemoteError('pdf/explain-failed', reason, { reason })
     }
@@ -717,9 +740,10 @@ export default class PdfReaderController extends TypertRemoteService {
         throw new RemoteError('pdf/invalid-request', `Model "${providerId}/${modelId}" accepts no image input`, { reason: 'vision' })
       }
     }
-    return shot
-      ? { shotProvider: providerId === '' ? undefined : providerId, shotModel: modelId === '' ? undefined : modelId }
-      : { provider: providerId === '' ? undefined : providerId, model: modelId === '' ? undefined : modelId }
+    const providerField = providerId === '' ? undefined : providerId
+    const modelField = modelId === '' ? undefined : modelId
+    if (shot) return { shotProvider: providerField, shotModel: modelField }
+    return { provider: providerField, model: modelField }
   }
 
   /** Apply one config patch through the profile's config editor. */

@@ -72,7 +72,9 @@ export function planChunks(base64Length, chunkChars = CHUNK_CHARS) {
 export function decodedByteLength(base64) {
   if (typeof base64 !== 'string' || base64.length % 4 !== 0 || base64.length === 0) return Number.NaN
   if (!/^[A-Za-z0-9+/]+={0,2}$/u.test(base64)) return Number.NaN
-  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0
+  let padding = 0
+  if (base64.endsWith('==')) padding = 2
+  else if (base64.endsWith('=')) padding = 1
   return (base64.length / 4) * 3 - padding
 }
 

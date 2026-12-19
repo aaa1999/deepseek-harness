@@ -74,76 +74,75 @@ export function LibraryView({
       <span className={css.libraryBarSpace} />
       <button type="button" className={css.settingsButton} onClick={() => { openStorageSettings() }}>{t('settings')}</button>
     </header>
-    {storage.open
-      ? <div className={css.storageSettings}>
-        <label className={css.storageLabel} htmlFor="epub-storage-directory">{t('storageDirectory')}</label>
-        <input
-          id="epub-storage-directory" className={css.storageInput} value={directory}
-          placeholder={t('storageHint')} spellCheck={false}
-          onChange={(event) => { setDirectory(event.target.value) }}
-        />
-        <label className={css.storageLabel} htmlFor="epub-treatment-model">{t('treatmentModel')}</label>
-        <select
-          id="epub-treatment-model" className={css.storageInput} value={modelChoice}
-          disabled={storage.busy}
-          onChange={(event) => {
-            const choice = event.target.value
-            setModelChoice(choice)
-            const separator = choice.indexOf('::')
-            saveTreatmentModel(
-              choice === '' ? '' : choice.slice(0, separator),
-              choice === '' ? '' : choice.slice(separator + 2),
-            )
-          }}
+    {storage.open && <div className={css.storageSettings}>
+      <label className={css.storageLabel} htmlFor="epub-storage-directory">{t('storageDirectory')}</label>
+      <input
+        id="epub-storage-directory" className={css.storageInput} value={directory}
+        placeholder={t('storageHint')} spellCheck={false}
+        onChange={(event) => { setDirectory(event.target.value) }}
+      />
+      <label className={css.storageLabel} htmlFor="epub-treatment-model">{t('treatmentModel')}</label>
+      <select
+        id="epub-treatment-model" className={css.storageInput} value={modelChoice}
+        disabled={storage.busy}
+        onChange={(event) => {
+          const choice = event.target.value
+          setModelChoice(choice)
+          const separator = choice.indexOf('::')
+          saveTreatmentModel(
+            choice === '' ? '' : choice.slice(0, separator),
+            choice === '' ? '' : choice.slice(separator + 2),
+          )
+        }}
+      >
+        <option value="">{storage.defaultModel === ''
+          ? t('followDefault')
+          : t('followDefaultWith', { selection: `${storage.defaultProvider} · ${storage.defaultModel}` })}</option>
+        {storage.models.map(entry =>
+          <option key={`${entry.provider}::${entry.model}`} value={`${entry.provider}::${entry.model}`}>
+            {`${entry.provider} · ${entry.name}`}
+          </option>)}
+      </select>
+      {storage.configurable ? null : <p className={css.hint}>{t('storageUnavailable')}</p>}
+      {storage.error !== '' ? <p className={css.hint}>{t('loadFailed', { message: storage.error })}</p> : null}
+      {storage.saved ? <p className={css.hint}>{t('storageSaved')}</p> : null}
+      <div className={css.storageActions}>
+        <button
+          type="button" className={css.importButton} disabled={storage.busy}
+          onClick={() => { saveStorageSettings(directory) }}
         >
-          <option value="">{storage.defaultModel === ''
-            ? t('followDefault')
-            : t('followDefaultWith', { selection: `${storage.defaultProvider} · ${storage.defaultModel}` })}</option>
-          {storage.models.map(entry =>
-            <option key={`${entry.provider}::${entry.model}`} value={`${entry.provider}::${entry.model}`}>
-              {`${entry.provider} · ${entry.name}`}
-            </option>)}
-        </select>
-        {storage.configurable ? null : <p className={css.hint}>{t('storageUnavailable')}</p>}
-        {storage.error !== '' ? <p className={css.hint}>{t('loadFailed', { message: storage.error })}</p> : null}
-        {storage.saved ? <p className={css.hint}>{t('storageSaved')}</p> : null}
-        <div className={css.storageActions}>
-          <button
-            type="button" className={css.importButton} disabled={storage.busy}
-            onClick={() => { saveStorageSettings(directory) }}
-          >
-            {storage.busy ? t('saving') : t('saveStorage')}
-          </button>
-          <button type="button" onClick={() => { closeStorageSettings() }}>{t('backToLibrary')}</button>
-        </div>
+          {storage.busy ? t('saving') : t('saveStorage')}
+        </button>
+        <button type="button" onClick={() => { closeStorageSettings() }}>{t('backToLibrary')}</button>
       </div>
-      : <>
-        {library.status === 'loading' ? <p className={css.hint}>{t('loading')}</p> : null}
-        {importError !== '' ? <p className={css.hint}>{t('loadFailed', { message: importError })}</p> : null}
-        {library.status === 'failed' ? <p className={css.hint}>{t('loadFailed', { message: library.error })}</p> : null}
-        {library.status === 'ready' && books.length === 0 ? <p className={css.hint}>{t('empty')}</p> : null}
-        <ul className={dropping ? `${css.shelf} ${css.shelfDropping}` : css.shelf}>
-          {books.map(book => <li key={book.bookId} className={css.bookCard}>
-            <button type="button" className={css.bookOpen} onClick={() => { setConfirming(''); openBook(book.bookId) }}>
-              {book.coverUrl === null
-                ? <span className={css.coverFallback} aria-hidden="true">{book.title.slice(0, 1)}</span>
-                : <img className={css.cover} src={book.coverUrl} alt="" loading="lazy" />}
-              <span className={css.bookTitle}>{book.title}</span>
-              <span className={css.bookMeta}>
-                {book.author === '' ? t('unknownAuthor') : book.author} · {t('chapters', { count: book.chapterCount })}
-              </span>
-              <span className={css.bookProgress}>{t('progressPercent', { percent: percentOf(book) })}</span>
-            </button>
-            {confirming === book.bookId
-              ? <div className={css.bookActions}>
-                <button type="button" className={css.danger} onClick={() => { removeBook(book.bookId) }}>{t('remove')}</button>
-                <button type="button" onClick={() => { setConfirming('') }}>{t('cancel')}</button>
-              </div>
-              : <div className={css.bookActions}>
-                <button type="button" onClick={() => { setConfirming(book.bookId) }}>{t('remove')}</button>
-              </div>}
-          </li>)}
-        </ul>
-      </>}
+    </div>}
+    {!storage.open && <>
+      {library.status === 'loading' ? <p className={css.hint}>{t('loading')}</p> : null}
+      {importError !== '' ? <p className={css.hint}>{t('loadFailed', { message: importError })}</p> : null}
+      {library.status === 'failed' ? <p className={css.hint}>{t('loadFailed', { message: library.error })}</p> : null}
+      {library.status === 'ready' && books.length === 0 ? <p className={css.hint}>{t('empty')}</p> : null}
+      <ul className={dropping ? `${css.shelf} ${css.shelfDropping}` : css.shelf}>
+        {books.map(book => <li key={book.bookId} className={css.bookCard}>
+          <button type="button" className={css.bookOpen} onClick={() => { setConfirming(''); openBook(book.bookId) }}>
+            {book.coverUrl === null
+              ? <span className={css.coverFallback} aria-hidden="true">{book.title.slice(0, 1)}</span>
+              : <img className={css.cover} src={book.coverUrl} alt="" loading="lazy" />}
+            <span className={css.bookTitle}>{book.title}</span>
+            <span className={css.bookMeta}>
+              {book.author === '' ? t('unknownAuthor') : book.author} · {t('chapters', { count: book.chapterCount })}
+            </span>
+            <span className={css.bookProgress}>{t('progressPercent', { percent: percentOf(book) })}</span>
+          </button>
+          {confirming === book.bookId
+            ? <div className={css.bookActions}>
+              <button type="button" className={css.danger} onClick={() => { removeBook(book.bookId) }}>{t('remove')}</button>
+              <button type="button" onClick={() => { setConfirming('') }}>{t('cancel')}</button>
+            </div>
+            : <div className={css.bookActions}>
+              <button type="button" onClick={() => { setConfirming(book.bookId) }}>{t('remove')}</button>
+            </div>}
+        </li>)}
+      </ul>
+    </>}
   </div>
 }

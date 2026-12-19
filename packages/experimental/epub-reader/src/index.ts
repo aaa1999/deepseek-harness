@@ -8,6 +8,7 @@ import { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { isAbsolute } from 'node:path'
 import type {} from '@deepseek-ai/dsh-client-connection'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { systemPromptFor, userPromptFor, type PromptContext } from './prompts.ts'
@@ -40,6 +41,25 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'epub/no-model': { readonly reason: string }
     /** A treatment stream failed. */
     'epub/explain-failed': { readonly reason: string }
+  }
+}
+
+/**
+ * An EPUB library service failure that no stored book caused. `code` is always
+ * `EPUB_READER_STORAGE_UNAVAILABLE`: neither the `dataRoot` config nor the
+ * profile context names a library directory, so set `dataRoot` or launch
+ * under a profile.
+ */
+export class EpubReaderError extends HarnessError {
+  override readonly code = 'EPUB_READER_STORAGE_UNAVAILABLE'
+
+  /**
+   * @param message - names the missing setting and the safe next step.
+   * @param options - standard `cause` chaining.
+   */
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, 'EPUB_READER_STORAGE_UNAVAILABLE', options)
+    this.name = 'EpubReaderError'
   }
 }
 
@@ -124,13 +144,16 @@ export default class EpubReaderController extends TypertRemoteService {
     })
   }
 
-  /** Data root: the configured path, else beside the running profile. */
+  /**
+   * Data root: the configured path, else beside the running profile.
+   * @throws {EpubReaderError} with `EPUB_READER_STORAGE_UNAVAILABLE` when neither source names one.
+   */
   private resolveDataRoot(): string {
     if (this.config.dataRoot !== '') return this.config.dataRoot
     const profile = this.ctx.get('profileContext') as { dir?: string; home?: string } | undefined
     if (profile?.dir !== undefined) return `${profile.dir}/.epub-reader`
     if (profile?.home !== undefined) return `${profile.home}/epub-reader`
-    throw new Error('epub-reader: no dataRoot configured and no profile context available')
+    throw new EpubReaderError('epub-reader: no dataRoot configured and no profile context available')
   }
 
   /** One stored book as a browser row. */
@@ -438,7 +461,7 @@ export default class EpubReaderController extends TypertRemoteService {
         }
       }
     } catch (error) {
-      if (signal.aborted) throw signal.reason ?? new Error('cancelled')
+      if (signal.aborted) throw signal.reason
       const reason = error instanceof Error ? error.message : String(error)
       throw new RemoteError('epub/explain-failed', reason, { reason })
     }

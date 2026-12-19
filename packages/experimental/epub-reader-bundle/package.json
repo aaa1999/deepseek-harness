@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-epub-reader-bundle",
   "description": "EPUB reader composition: library service, browser reader panel, and selection translation",
-  "version": "0.2.3-alpha.3",
+  "version": "0.3.0-rc.4",
   "publishConfig": {
     "access": "public"
   },

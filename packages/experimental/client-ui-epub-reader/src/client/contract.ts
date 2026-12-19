@@ -1,8 +1,27 @@
-/** Slot and menu faces shared by the EPUB reader client modules. */
+/** Slot and menu faces, and the typed failures, shared by the EPUB reader client modules. */
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ContextMenuTarget, MenuPoint } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import type { ExplainKind } from '@deepseek-ai/dsh-epub-reader/types'
 import type { EpubReaderState } from './controller.ts'
+
+/**
+ * An expected failure of the EPUB reader panel that its UI reports. `code` is
+ * always `EPUB_READER_STREAM_ENDED`: a treatment stream closed before its done
+ * chunk or without any text, so the card shows the failure and saves nothing.
+ */
+export class EpubReaderPanelError extends HarnessError {
+  override readonly code = 'EPUB_READER_STREAM_ENDED'
+
+  /**
+   * @param message - the failed step, shown on the card it belongs to.
+   * @param options - standard `cause` chaining.
+   */
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, 'EPUB_READER_STREAM_ENDED', options)
+    this.name = 'EpubReaderPanelError'
+  }
+}
 
 declare module '@deepseek-ai/dsh-client-ui-context-menu/client' {
   interface ContextMenuTargetMap {

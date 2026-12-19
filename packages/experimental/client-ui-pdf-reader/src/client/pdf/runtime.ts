@@ -1,4 +1,5 @@
 /** One real module Worker and PDF.js loading task per mounted open document. */
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import { getDocument, PDFWorker } from 'pdfjs-dist'
 import { createPdfBinaryDataFactory, workerSource } from './assets.ts'
 import type { PdfDocument } from './document.ts'
@@ -15,9 +16,18 @@ export interface PdfSession {
   dispose(): Promise<void>
 }
 
-/** The error a failed PDF.js worker start raises. */
-export class PdfWorkerFailure extends Error {
+/** The error a failed PDF.js worker start raises; `code` is always `PDF_READER_WORKER_FAILED`. */
+export class PdfWorkerFailure extends HarnessError {
   override name = 'PdfWorkerFailure'
+  override readonly code = 'PDF_READER_WORKER_FAILED'
+
+  /**
+   * @param message - why the worker stopped.
+   * @param options - standard `cause` chaining.
+   */
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, 'PDF_READER_WORKER_FAILED', options)
+  }
 }
 
 /**

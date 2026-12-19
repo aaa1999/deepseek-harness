@@ -90,7 +90,10 @@ export async function apply(ctx: ClientContext): Promise<() => Promise<void>> {
           saveTreatmentModel: (provider: string, model: string) => { controller.saveTreatmentModel(provider, model) },
           openMenu: (target: ContextMenuTarget, point: MenuPoint): void => { scope.contextMenus.open(target, point) },
           copyText: (text: string): void => {
-            try { void navigator.clipboard.writeText(text) } catch { /* the browser denied clipboard access */ }
+            try { void navigator.clipboard.writeText(text) } catch (_deniedClipboard) {
+              // Without the Clipboard API, or when the browser refuses the write, the clipboard stays unchanged; no
+              // state depends on the copy.
+            }
           },
         }),
       }, ReaderPanel))

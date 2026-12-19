@@ -1,6 +1,7 @@
 /** Named synthesis providers with disposable registration and explicit routing. */
 import { Context, Service, type Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 // Type-only: the `settings` service that persists `configure()` into this plugin's profile entry, and the Loader's
 // entry and `loader/volatile-update` merges.
 import type {} from '@deepseek-ai/dsh-settings'
@@ -31,6 +32,46 @@ interface Registration {
   readonly unsubscribe: () => void
 }
 
+/** Closed list of the {@link VoiceSynthesisErrorCode} values. */
+const VOICE_SYNTHESIS_ERROR_CODES = [
+  'SYNTHESIS_UNAVAILABLE',
+  'SYNTHESIS_PROVIDER_ALREADY_REGISTERED',
+  'SYNTHESIS_PROVIDER_UNAVAILABLE',
+  'SYNTHESIS_LANGUAGE_UNSUPPORTED',
+  'SYNTHESIS_SETTINGS_UNAVAILABLE',
+] as const
+
+/**
+ * Every {@link VoiceSynthesisError} code:
+ * - `SYNTHESIS_UNAVAILABLE` — the service is disposed; load it again before calling.
+ * - `SYNTHESIS_PROVIDER_ALREADY_REGISTERED` — another synthesizer holds the id; keep that registration or choose another id.
+ * - `SYNTHESIS_PROVIDER_UNAVAILABLE` — no current registration matches the provider; select a registered id, or resolve
+ *   the request again after a registration changes.
+ * - `SYNTHESIS_LANGUAGE_UNSUPPORTED` — the selected provider rejects the language hint; choose one of its advertised languages.
+ * - `SYNTHESIS_SETTINGS_UNAVAILABLE` — the settings service or this plugin's profile entry is absent, so the selection cannot
+ *   be persisted.
+ */
+export type VoiceSynthesisErrorCode = typeof VOICE_SYNTHESIS_ERROR_CODES[number]
+
+/**
+ * Provider registration, selection, and persistence failure carrying a stable {@link VoiceSynthesisErrorCode}.
+ * Service disposal and registration withdrawal pass it as the abort reason, so cancelled work rejects with it.
+ */
+export class VoiceSynthesisError extends HarnessError {
+  override readonly code: VoiceSynthesisErrorCode
+
+  /**
+   * @param message - names the failed operation and the safe next step.
+   * @param code - failure class.
+   * @param options - standard `cause` chaining.
+   */
+  constructor(message: string, code: VoiceSynthesisErrorCode, options?: ErrorOptions) {
+    super(message, code, options)
+    this.name = 'VoiceSynthesisError'
+    this.code = code
+  }
+}
+
 /** Registry shared by all synthesis consumers in one Host composition. */
 export default class VoiceSynthesis extends Service {
   static Config = z.object({
@@ -49,7 +90,7 @@ export default class VoiceSynthesis extends Service {
     this.entryId = ctx.fiber.entry?.options.id
     ctx.on('loader/volatile-update', () => { this.changed() })
     ctx.effect(() => async () => {
-      this.lifetime.abort(new Error('Speech synthesis service disposed'))
+      this.lifetime.abort(new VoiceSynthesisError('Speech synthesis service disposed', 'SYNTHESIS_UNAVAILABLE'))
       await Promise.all([...this.providers.values()].map(registration => this.remove(registration)))
       this.listeners.clear()
     })
@@ -62,7 +103,9 @@ export default class VoiceSynthesis extends Service {
    */
   register(provider: VoiceSynthesizer): () => Promise<void> {
     this.lifetime.signal.throwIfAborted()
-    if (this.providers.has(provider.info.id)) throw new Error(`Synthesis provider already registered: ${provider.info.id}`)
+    if (this.providers.has(provider.info.id)) {
+      throw new VoiceSynthesisError(`Synthesis provider already registered: ${provider.info.id}`, 'SYNTHESIS_PROVIDER_ALREADY_REGISTERED')
+    }
     const registration: Registration = { provider, lifetime: new AbortController(), pending: new Set(),
       unsubscribe: provider.preparation?.subscribe(() => { this.changed() }) ?? (() => {}) }
     this.providers.set(provider.info.id, registration)
@@ -75,7 +118,7 @@ export default class VoiceSynthesis extends Service {
     this.providers.delete(registration.provider.info.id)
     registration.unsubscribe()
     this.changed()
-    registration.lifetime.abort(new Error('Synthesis provider unloaded'))
+    registration.lifetime.abort(new VoiceSynthesisError('Synthesis provider unloaded', 'SYNTHESIS_PROVIDER_UNAVAILABLE'))
     await Promise.allSettled(registration.pending)
   }
 
@@ -134,7 +177,9 @@ export default class VoiceSynthesis extends Service {
   async configure(patch: VoiceSynthesisSelectionPatch): Promise<void> {
     const settings = this.ctx.get('settings')
     const entry = this.entryId
-    if (settings === undefined || entry === undefined) throw new Error('Synthesis selection requires the settings service and a profile entry')
+    if (settings === undefined || entry === undefined) {
+      throw new VoiceSynthesisError('Synthesis selection requires the settings service and a profile entry', 'SYNTHESIS_SETTINGS_UNAVAILABLE')
+    }
     const id = patch.providerId ?? this.config.defaultProvider.get() as VoiceSynthesisProviderId
     this.selectedProvider(id, patch.language ?? this.config.language.get())
     await settings.update(entry, { ...patch.providerId === undefined ? {} : { defaultProvider: patch.providerId },
@@ -143,9 +188,9 @@ export default class VoiceSynthesis extends Service {
 
   private selectedProvider(id: VoiceSynthesisProviderId, language: string): VoiceSynthesizer {
     const registration = this.providers.get(id)
-    if (!registration) throw new Error(`Synthesis provider is unavailable: ${id}`)
+    if (!registration) throw new VoiceSynthesisError(`Synthesis provider is unavailable: ${id}`, 'SYNTHESIS_PROVIDER_UNAVAILABLE')
     if (!registration.provider.info.languages.includes(language)) {
-      throw new Error(`Synthesis provider ${id} does not support language: ${language}`)
+      throw new VoiceSynthesisError(`Synthesis provider ${id} does not support language: ${language}`, 'SYNTHESIS_LANGUAGE_UNSUPPORTED')
     }
     return registration.provider
   }
@@ -157,7 +202,7 @@ export default class VoiceSynthesis extends Service {
    */
   prepare(id: VoiceSynthesisProviderId, options?: VoiceSynthesisPreparationOptions): void {
     const registration = this.providers.get(id)
-    if (!registration) throw new Error(`Synthesis provider is unavailable: ${id}`)
+    if (!registration) throw new VoiceSynthesisError(`Synthesis provider is unavailable: ${id}`, 'SYNTHESIS_PROVIDER_UNAVAILABLE')
     registration.provider.preparation?.prepare(options)
   }
 
@@ -168,7 +213,7 @@ export default class VoiceSynthesis extends Service {
    */
   async cancelPreparation(id: VoiceSynthesisProviderId): Promise<void> {
     const registration = this.providers.get(id)
-    if (!registration) throw new Error(`Synthesis provider is unavailable: ${id}`)
+    if (!registration) throw new VoiceSynthesisError(`Synthesis provider is unavailable: ${id}`, 'SYNTHESIS_PROVIDER_UNAVAILABLE')
     await registration.provider.preparation?.cancel()
   }
 
@@ -192,7 +237,9 @@ export default class VoiceSynthesis extends Service {
   async synthesize(spec: VoiceSynthesisSpec, signal: AbortSignal): Promise<VoiceSynthesisOutput> {
     signal.throwIfAborted()
     const registration = this.providers.get(spec.provider.info.id)
-    if (registration?.provider !== spec.provider) throw new Error('Resolved synthesis provider is no longer registered')
+    if (registration?.provider !== spec.provider) {
+      throw new VoiceSynthesisError('Resolved synthesis provider is no longer registered', 'SYNTHESIS_PROVIDER_UNAVAILABLE')
+    }
     const combined = AbortSignal.any([signal, registration.lifetime.signal])
     const pending = Promise.resolve().then(() => {
       combined.throwIfAborted()

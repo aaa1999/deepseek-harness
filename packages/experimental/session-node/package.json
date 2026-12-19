@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-session-node",
-  "version": "0.2.3-alpha.3",
+  "version": "0.3.0-rc.4",
   "description": "Save a session's history node under a project and fork a new session from it — a global DeepSeek Harness plugin",
   "type": "module",
   "main": "lib/index.js",
@@ -30,9 +30,11 @@
       "types": "./lib/typert.remote-client.d.ts",
       "default": "./lib/typert.remote-client.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
   },
   "files": [
+    "locale/*.json",
     "lib/index.js",
     "cordis.patch.yml",
     "lib/types/**/*.js",
@@ -47,7 +49,7 @@
     "src"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc-compat -p tsconfig.json"
   },
   "license": "MIT",
   "dsh": {
@@ -59,7 +61,8 @@
     "zod": "4.6.6"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~"
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-error": "workspace:*"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
@@ -68,6 +71,7 @@
     "@deepseek-ai/dsh-agent-preset-registry": "workspace:*",
     "@deepseek-ai/dsh-brand": "workspace:*",
     "@deepseek-ai/dsh-commands": "workspace:*",
+    "@deepseek-ai/dsh-error": "workspace:*",
     "@deepseek-ai/dsh-session": "workspace:*",
     "@deepseek-ai/dsh-session-data": "workspace:*",
     "@deepseek-ai/dsh-session-query": "workspace:*",

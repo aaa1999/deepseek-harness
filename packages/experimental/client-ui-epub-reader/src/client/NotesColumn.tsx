@@ -1,5 +1,5 @@
 /** The notes column: one card per highlight with its streamed or saved treatments. */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { Annotation, ExplainKind } from '@deepseek-ai/dsh-epub-reader/types'
 import type { NoteStream } from './controller.ts'
@@ -29,6 +29,20 @@ interface ResultRow {
   readonly error: string | null
 }
 
+/**
+ * Treatment rows a card lists: the live stream, above the saved results when
+ * there are any; else the saved results.
+ * @param card - the card whose rows are built.
+ * @returns the rows in display order.
+ */
+function rowsOf(card: CardFace): readonly ResultRow[] {
+  const { annotation, stream } = card
+  if (stream === undefined) return (annotation?.results ?? []).map(result => ({ ...result, live: false, error: null }))
+  const live: ResultRow = { kind: stream.kind, text: stream.text, model: stream.model, live: true, error: stream.error }
+  if (annotation === undefined || annotation.results.length === 0) return [live]
+  return [...annotation.results.map(result => ({ ...result, live: false, error: null })), live]
+}
+
 /** Kind label of one treatment row. */
 function kindLabel(kind: ExplainKind, translate: string, explain: string): string {
   return kind === 'translate' ? translate : explain
@@ -54,17 +68,17 @@ export function NotesColumn({
     const recency = (card: CardFace): number => Math.max(card.annotation?.createdAt ?? 0, card.stream?.startedAt ?? 0)
     return recency(right[1]) - recency(left[1])
   })
+  /** One treatment row's text: its failure, the streaming placeholder, or the treatment. */
+  const rowText = (row: ResultRow): ReactNode => {
+    if (row.error !== null) return <p className={css.resultError}>{t('failed', { message: row.error })}</p>
+    return <p className={css.resultText} data-epub-result>{row.text === '' && row.live ? t('streaming') : row.text}</p>
+  }
   return <section className={css.notes} aria-label={t('notes')}>
     <h2 className={css.notesTitle}>{t('notes')}</h2>
     {ordered.length === 0 ? <p className={css.hint}>{t('notesEmpty')}</p> : null}
     {ordered.map(([id, card]) => {
       const annotation = card.annotation
-      const rows: readonly ResultRow[] = card.stream === undefined
-        ? (annotation?.results ?? []).map(result => ({ ...result, live: false, error: null }))
-        : annotation === undefined || annotation.results.length === 0
-          ? [{ kind: card.stream.kind, text: card.stream.text, model: card.stream.model, live: true, error: card.stream.error }]
-          : [...annotation.results.map(result => ({ ...result, live: false, error: null })),
-            { kind: card.stream.kind, text: card.stream.text, model: card.stream.model, live: true, error: card.stream.error }]
+      const rows = rowsOf(card)
       // Copy targets the live stream while one runs, else the newest saved result.
       const copySource = card.stream?.text !== undefined && card.stream.text !== ''
         ? card.stream.text
@@ -73,9 +87,7 @@ export function NotesColumn({
         <blockquote className={css.quote}>{annotation?.quote ?? ''}</blockquote>
         {rows.map((row, index) => <div key={index} className={row.live ? css.resultLive : css.result}>
           <span className={css.resultKind}>{kindLabel(row.kind, t('translate'), t('explain'))}</span>
-          {row.error !== null
-            ? <p className={css.resultError}>{t('failed', { message: row.error })}</p>
-            : <p className={css.resultText} data-epub-result>{row.text === '' && row.live ? t('streaming') : row.text}</p>}
+          {rowText(row)}
           {row.model !== '' ? <span className={css.resultModel}>{row.model}</span> : null}
         </div>)}
         {card.stream?.saving === true ? <p className={css.hint}>{t('saving')}</p> : null}
@@ -85,18 +97,16 @@ export function NotesColumn({
               <button type="button" onClick={() => { locate(annotation.id) }}>{t('locate')}</button>
               <button type="button" onClick={() => { retryAnnotation(id) }}>{t('regenerate')}</button>
             </> : null}
-          {copySource !== ''
-            ? <button type="button" onClick={() => {
-              copyText(copySource)
-              setCopied(id)
-              setTimeout(() => { setCopied(current => current === id ? '' : current) }, 1500)
-            }}>{copied === id ? t('copied') : t('copy')}</button> : null}
-          {annotation !== undefined
-            ? <button type="button" onClick={() => {
-              captureAnnotationNote(id)
-              setNoted(id)
-              setTimeout(() => { setNoted(current => current === id ? '' : current) }, 1500)
-            }}>{noted === id ? t('noted') : t('saveNote')}</button> : null}
+          {copySource !== '' && <button type="button" onClick={() => {
+            copyText(copySource)
+            setCopied(id)
+            setTimeout(() => { setCopied(current => current === id ? '' : current) }, 1500)
+          }}>{copied === id ? t('copied') : t('copy')}</button>}
+          {annotation !== undefined && <button type="button" onClick={() => {
+            captureAnnotationNote(id)
+            setNoted(id)
+            setTimeout(() => { setNoted(current => current === id ? '' : current) }, 1500)
+          }}>{noted === id ? t('noted') : t('saveNote')}</button>}
           {annotation !== undefined
             ? <button type="button" className={css.danger} onClick={() => { deleteAnnotation(id) }}>{t('delete')}</button> : null}
         </div>

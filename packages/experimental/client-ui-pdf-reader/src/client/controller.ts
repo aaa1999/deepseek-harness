@@ -5,9 +5,9 @@ import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-pdf-reader/remote'
 import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
 import type {
-  BookRow, ExplainKind, HighlightColor, MetaReport, PdfAnnotation, ShotRect, TextAnnotation, TocEntry,
+  BookRow, ExplainKind, HighlightColor, MetaReport, PdfAnnotation, ShotRect, TextAnnotation, TocEntry, TreatmentCatalog,
 } from '@deepseek-ai/dsh-pdf-reader/types'
-import type { PdfSelectionValue, ShotAsk } from './contract.ts'
+import { PdfReaderPanelError, type PdfSelectionValue, type ShotAsk } from './contract.ts'
 import { readAnnotationColor, readReadingMode, writeAnnotationColor, writeReadingMode, type ReadingMode } from './preference.ts'
 
 /** Copy one record without a key; dynamic `delete` stays out of the codebase. */
@@ -127,6 +127,17 @@ async function fileBase64(file: File): Promise<string> {
 /** A message safe to show for any thrown or returned Remote failure. */
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+/** The screenshot pair the ask popover's empty choice follows: the configured pair, else the profile default. */
+function effectiveShotPair(catalog: TreatmentCatalog): { provider: string; model: string } | undefined {
+  if (catalog.shotProvider !== '' && catalog.shotModel !== '') {
+    return { provider: catalog.shotProvider, model: catalog.shotModel }
+  }
+  if (catalog.defaultProvider !== '' && catalog.defaultModel !== '') {
+    return { provider: catalog.defaultProvider, model: catalog.defaultModel }
+  }
+  return undefined
 }
 
 /**
@@ -390,24 +401,32 @@ export class ReaderController {
 
   /** Load the vision-capable models the ask popover lists; repeats refresh in place. */
   async loadShotCatalog(): Promise<void> {
+    const catalog = await this.fetchTreatmentCatalog()
+    if (catalog === undefined) return
+    const pair = effectiveShotPair(catalog)
+    const named = pair === undefined
+      ? undefined
+      : catalog.models.find(row => row.provider === pair.provider && row.model === pair.model)
+    this.store.set({
+      ...this.store.getSnapshot(),
+      shotCatalog: catalog.models.filter(entry => entry.vision)
+        .map(({ provider, model, name }) => ({ provider, model, name })),
+      shotEffective: pair === undefined ? '' : `${pair.provider} · ${named?.name ?? pair.model}`,
+    })
+  }
+
+  /**
+   * The Host's treatment catalog, or undefined when the call fails or is
+   * refused: the ask popover then keeps its previous model list and asks with
+   * the configured pair.
+   */
+  private async fetchTreatmentCatalog(): Promise<TreatmentCatalog | undefined> {
     try {
       const result = await this.ctx.remote.pdfReader.treatmentModels()
-      if (!result.ok) return
-      const pair = result.value.shotProvider !== '' && result.value.shotModel !== ''
-        ? { provider: result.value.shotProvider, model: result.value.shotModel }
-        : result.value.defaultProvider !== '' && result.value.defaultModel !== ''
-          ? { provider: result.value.defaultProvider, model: result.value.defaultModel }
-          : undefined
-      const named = pair === undefined
-        ? undefined
-        : result.value.models.find(row => row.provider === pair.provider && row.model === pair.model)
-      this.store.set({
-        ...this.store.getSnapshot(),
-        shotCatalog: result.value.models.filter(entry => entry.vision)
-          .map(({ provider, model, name }) => ({ provider, model, name })),
-        shotEffective: pair === undefined ? '' : `${pair.provider} · ${named?.name ?? pair.model}`,
-      })
-    } catch { /* the popover falls back to the configured pair */ }
+      return result.ok ? result.value : undefined
+    } catch (_unansweredCatalog) {
+      return undefined
+    }
   }
 
   /**
@@ -439,7 +458,7 @@ export class ReaderController {
           else done = true
           this.setTextStream(id, streamEntry => ({ ...streamEntry, text, model }))
         }
-        if (!done || text === '') throw new Error('The treatment stream ended without text')
+        if (!done || text === '') throw new PdfReaderPanelError('The treatment stream ended without text', 'PDF_READER_STREAM_ENDED')
         this.setTextStream(id, streamEntry => ({ ...streamEntry, text, model, saving: true }))
         const annotation = {
           kind: 'text' as const,
@@ -573,7 +592,7 @@ export class ReaderController {
           }
           this.setShotStream(id, streamEntry => ({ ...streamEntry, text, model, imageUrl: imageUrl || streamEntry.imageUrl }))
         }
-        if (!done || text === '') throw new Error('The answer stream ended without text')
+        if (!done || text === '') throw new PdfReaderPanelError('The answer stream ended without text', 'PDF_READER_STREAM_ENDED')
         this.setShotStream(id, streamEntry => ({ ...streamEntry, text, model, saving: true }))
         const annotation = {
           kind: 'shot' as const,

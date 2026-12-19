@@ -1,4 +1,5 @@
 /** Build-owned, same-version PDF.js resources; all binary assets are decoded locally. */
+import { PdfReaderPanelError } from '../contract.ts'
 
 /** The PDF.js worker program, inlined as text so the factory can spawn it from a Blob URL. */
 import workerSource from 'pdfjs-dist/build/pdf.worker.min.mjs?raw'
@@ -18,7 +19,11 @@ declare global {
 
 /** Public methods required by PDF.js's BinaryDataFactory option. */
 export interface PdfBinaryDataFactory {
-  /** @param request - PDF.js resource kind and exact filename. @returns independent transferable resource bytes. */
+  /**
+   * @param request - PDF.js resource kind and exact filename.
+   * @returns independent transferable resource bytes.
+   * @throws {PdfReaderPanelError} with `PDF_READER_ASSET_NOT_BUNDLED` when the build inlined no such file.
+   */
   fetch(request: { readonly kind: PdfAssetKind; readonly filename: string }): Promise<Uint8Array>
 }
 
@@ -33,7 +38,7 @@ export function createPdfBinaryDataFactory(assets: PdfAssetMap = __DSH_PDF_READE
       return Promise.resolve().then(() => {
         const files = assets[kind]
         const data = Object.hasOwn(files, filename) ? files[filename] : undefined
-        if (data === undefined) throw new Error(`PDF.js asset is not bundled: ${kind}/${filename}`)
+        if (data === undefined) throw new PdfReaderPanelError(`PDF.js asset is not bundled: ${kind}/${filename}`, 'PDF_READER_ASSET_NOT_BUNDLED')
         return Uint8Array.from(atob(data), character => character.charCodeAt(0))
       })
     }

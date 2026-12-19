@@ -456,6 +456,16 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
     )
   }
 
+  let deleteDescription = ''
+  if (deleteTarget !== undefined) {
+    deleteDescription = providerCopy(
+      (deleteTarget.credentialRefs?.length ?? 0) === 0
+        ? t('deleteDescription')
+        : t('deleteDescriptionWithCredential'),
+      deleteTarget,
+    )
+  }
+
   return (
     <div className={styles['section']}>
       <div className={styles['sectionHeader']}>
@@ -769,14 +779,7 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
         onClose={closeDelete}
         title={deleteTarget === undefined ? '' : providerCopy(t('deleteTitle'), deleteTarget)}
         closeLabel={t('close')}
-        description={deleteTarget === undefined
-          ? ''
-          : providerCopy(
-            (deleteTarget.credentialRefs?.length ?? 0) === 0
-              ? t('deleteDescription')
-              : t('deleteDescriptionWithCredential'),
-            deleteTarget,
-          )}
+        description={deleteDescription}
         className={styles['deleteDialog'] as string}
         footer={(
           <>

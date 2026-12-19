@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-voice-synthesis-sherpaonnx",
   "description": "Local vits-melo ONNX synthesis with a managed sherpa-onnx process",
-  "version": "0.2.3-alpha.3",
+  "version": "0.3.0-rc.4",
   "publishConfig": {
     "access": "public"
   },
@@ -45,11 +45,13 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-error": "workspace:*",
     "@deepseek-ai/dsh-voice-synthesis": "workspace:*",
     "@deepseek-ai/dsh-subprocess": "workspace:*"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-error": "workspace:*",
     "@deepseek-ai/dsh-voice-synthesis": "workspace:*",
     "@deepseek-ai/dsh-subprocess": "workspace:*",
     "@deepseek-ai/dsh-subprocess-local": "workspace:*",

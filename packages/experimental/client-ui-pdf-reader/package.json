@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-pdf-reader",
   "description": "The PDF reader panel: bookshelf, single-page reader with text layer, selection context menu, screenshot region questions, and streaming note cards",
-  "version": "0.2.3-alpha.3",
+  "version": "0.3.0-rc.4",
   "publishConfig": {
     "access": "public"
   },
@@ -61,6 +61,7 @@
     "@deepseek-ai/dsh-api-remotes": "workspace:*",
     "@deepseek-ai/dsh-client-locale": "workspace:*",
     "@deepseek-ai/dsh-client-store": "workspace:*",
+    "@deepseek-ai/dsh-error": "workspace:*",
     "@deepseek-ai/dsh-util-crypto": "workspace:*",
     "@deepseek-ai/dsh-client-test-runtime": "workspace:*",
     "@deepseek-ai/dsh-client-ui-context-menu": "workspace:*",

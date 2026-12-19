@@ -235,9 +235,9 @@ export class CaptureRelay {
       return
     }
     if (!result.ok) {
-      const code: RelayErrorCode = result.error.code === 'pdf/too-large' ? 'too-large'
-        : result.error.code === 'pdf/bad-file' ? 'bad-file'
-          : 'import-failed'
+      let code: RelayErrorCode = 'import-failed'
+      if (result.error.code === 'pdf/too-large') code = 'too-large'
+      else if (result.error.code === 'pdf/bad-file') code = 'bad-file'
       this.refuse(captureId, code, result.error.message)
       return
     }
@@ -299,7 +299,9 @@ function sanitizeCapturedAt(value: number): number {
  */
 export function decodedByteLength(base64: string): number {
   if (!BASE64.test(base64) || base64.length % 4 !== 0) return Number.NaN
-  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0
+  let padding = 0
+  if (base64.endsWith('==')) padding = 2
+  else if (base64.endsWith('=')) padding = 1
   return (base64.length / 4) * 3 - padding
 }
 

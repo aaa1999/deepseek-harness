@@ -223,6 +223,18 @@ describe('treat', () => {
     expect(remote.saveAnnotation).not.toHaveBeenCalled()
   })
 
+  it('keeps a stream that ends without its done chunk on the card as failed', async () => {
+    const { reader, remote } = controller()
+    remote.explain.mockImplementationOnce(() => streamHandle((async function* () {
+      yield { type: 'meta', model: 'test-model' }
+    })()))
+    reader.treat(selection, 'explain', 'note-2b')
+    await vi.waitFor(() => {
+      expect(reader.store.getSnapshot().streams['note-2b']?.error).toBe('The treatment stream ended without text')
+    })
+    expect(remote.saveAnnotation).not.toHaveBeenCalled()
+  })
+
   it('re-runs a saved annotation against its stored quote under the same id', async () => {
     const { reader, remote } = controller()
     const existing = savedAnnotation({ id: 'note-3', results: [{ kind: 'translate', text: 'old', model: 'm', createdAt: 1 }] })

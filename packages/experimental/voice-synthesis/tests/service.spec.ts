@@ -9,8 +9,16 @@ import { liveConfig } from '../../../settings/settings/tests/live-config.ts'
 const result: VoiceSynthesisOutput = { audio: new Uint8Array([1, 2]), audioSeconds: 1, synthesisSeconds: 0.1 }
 const text = '你好'
 const input = new AbortController().signal
+/** A withdrawn registration rejects accepted and queued work with its abort reason. */
+const unloaded = { name: 'VoiceSynthesisError', code: 'SYNTHESIS_PROVIDER_UNAVAILABLE', message: 'Synthesis provider unloaded' }
 function provider(id: string, synthesize: VoiceSynthesizer['synthesize'] = async () => result): VoiceSynthesizer {
   return { info: { id: id as VoiceSynthesisProviderId, name: id, location: 'host-local', languages: ['auto', 'zh', 'en'] }, synthesize }
+}
+
+/** The value `run` throws synchronously, or undefined when it returns; for asserting `name` and `code`. */
+function thrown(run: () => void): unknown {
+  try { run() } catch (error) { return error }
+  return undefined
 }
 
 /** Mount the service behind Loader with a settings stub that writes patches back into its live entry config. */
@@ -131,7 +139,7 @@ describe('synthesis providers', () => {
     })
     const remove = service.register(p)
     const operation = service.synthesize(service.resolve({ text }), input)
-    const rejection = expect(operation).rejects.toThrow('unloaded')
+    const rejection = expect(operation).rejects.toMatchObject(unloaded)
     await entered
     const removing = remove()
     expect(service.listProviders()).toEqual([])
@@ -152,7 +160,7 @@ describe('synthesis providers', () => {
     const spec = service.resolve({ text })
     await expect(service.synthesize(spec, AbortSignal.abort(new Error('cancelled')))).rejects.toThrow('cancelled')
     const run = service.synthesize(spec, input)
-    const rejected = expect(run).rejects.toThrow('unloaded')
+    const rejected = expect(run).rejects.toMatchObject(unloaded)
     await remove(); await rejected
     expect(calls).toBe(0)
     await base.dispose()
@@ -195,4 +203,25 @@ it('requires the composition to choose its default provider', () => {
   expect(() => z.resolve({}, VoiceSynthesis.Config, {})).toThrow()
   const resolved = VoiceSynthesis.Config({ defaultProvider: 'custom', language: 'auto' })
   expect([resolved.defaultProvider.get(), resolved.language.get()]).toEqual(['custom', 'auto'])
+})
+
+it('throws VoiceSynthesisError with a code for each routing failure', async () => {
+  const ctx = new Context(), base = ctx.plugin(VoiceSynthesis, { defaultProvider: 'local', language: 'auto' })
+  await base
+  const service = ctx.get('voiceSynthesis')!
+  const missing = 'missing' as VoiceSynthesisProviderId, typed = { name: 'VoiceSynthesisError' }
+  const unavailable = { ...typed, code: 'SYNTHESIS_PROVIDER_UNAVAILABLE' }
+  try {
+    const remove = service.register(provider('local'))
+    expect(thrown(() => service.register(provider('local')))).toMatchObject({ ...typed, code: 'SYNTHESIS_PROVIDER_ALREADY_REGISTERED' })
+    expect(thrown(() => service.resolve({ text, language: 'fr' }))).toMatchObject({ ...typed, code: 'SYNTHESIS_LANGUAGE_UNSUPPORTED' })
+    expect(thrown(() => service.resolve({ text, providerId: missing }))).toMatchObject(unavailable)
+    expect(thrown(() => { service.prepare(missing) })).toMatchObject(unavailable)
+    await expect(service.cancelPreparation(missing)).rejects.toMatchObject(unavailable)
+    await expect(service.configure({ language: 'zh' })).rejects.toMatchObject({ ...typed, code: 'SYNTHESIS_SETTINGS_UNAVAILABLE' })
+    const spec = service.resolve({ text })
+    await remove()
+    await expect(service.synthesize(spec, input)).rejects.toMatchObject(unavailable)
+  } finally { await base.dispose() }
+  expect(thrown(() => service.register(provider('late')))).toMatchObject({ ...typed, code: 'SYNTHESIS_UNAVAILABLE' })
 })

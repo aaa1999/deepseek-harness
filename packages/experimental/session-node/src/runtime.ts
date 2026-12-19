@@ -10,6 +10,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import type { SessionNodeId } from './types.ts'
 
 /** Mint a new session-node id. */
@@ -27,13 +28,17 @@ export type SessionNodeErrorCode =
   | 'SESSION_NODE_STALE'
   | 'SESSION_NODE_FORK_FAILED'
 
-/** Domain error for rejected session-node operations. */
-export class SessionNodeError extends Error {
-  /** Which precondition the operation failed on. */
-  readonly code: SessionNodeErrorCode
+/** Domain error for rejected session-node operations; carries a stable {@link SessionNodeErrorCode}. */
+export class SessionNodeError extends HarnessError {
+  override readonly code: SessionNodeErrorCode
 
-  constructor(message: string, code: SessionNodeErrorCode) {
-    super(message)
+  /**
+   * @param message - names the rejected operation and the safe next step.
+   * @param code - the precondition the operation failed on.
+   * @param options - standard `cause` chaining.
+   */
+  constructor(message: string, code: SessionNodeErrorCode, options?: ErrorOptions) {
+    super(message, code, options)
     this.name = 'SessionNodeError'
     this.code = code
   }

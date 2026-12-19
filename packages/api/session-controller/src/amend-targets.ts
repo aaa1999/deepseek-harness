@@ -83,7 +83,7 @@ export const amendTargetsProjectionDefinition = {
     const startIdx = state.nodes.indexOf(op.startSeq)
     const endIdx = state.nodes.indexOf(op.endSeq)
     if (startIdx === -1 || endIdx === -1 || startIdx > endIdx) {
-      throw new Error(`invalid surface replacement at seq ${event.seq}`)
+      throw /* plain-error: The canonical surface fold accepts a replacement only over a current range before the event enters the log; this unit replays the same transitions, so a miss here is a mirror defect. */ new Error(`invalid surface replacement at seq ${event.seq}`)
     }
     const shadowed = new Set(state.nodes.slice(startIdx, endIdx + 1))
     const nodes = state.nodes.toSpliced(startIdx, endIdx - startIdx + 1, event.seq)

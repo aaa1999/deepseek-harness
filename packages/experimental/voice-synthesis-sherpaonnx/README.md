@@ -39,6 +39,8 @@ Preparation downloads the release-pinned archive, trying configured `archiveUrls
 
 Inference runs in a managed child process reached over loopback HTTP with a per-process token; the worker publishes its port on stdout before serving one JSON request per synthesis. Activation inspects disk caches without downloading or loading models. The first synthesis wakes the worker; `idleTimeoutMs` (default 5 minutes) stops it again, `maxPending` (default 4) bounds the queue, and disposal joins accepted work. `maxTextBytes`, `maxAudioBytes`, `prepareTimeoutMs`, `synthesisTimeoutMs` and `graceMs` bound intake, output and process lifetimes.
 
+Failures other than timeouts and caller cancellation throw `VoiceSynthesisProviderError`, whose stable `code` names the failed step. A failed download throws `VoiceSynthesisDownloadError`, which also carries the safe `download` diagnostics in the failed preparation state. The worker returns the `name` and `code` of its own failure in the error response, so the Host rebuilds the same failure class.
+
 </details>
 
 -----

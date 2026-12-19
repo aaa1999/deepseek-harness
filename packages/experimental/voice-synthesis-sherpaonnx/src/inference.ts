@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module'
 import type { VoiceSynthesisOutput } from '@deepseek-ai/dsh-voice-synthesis/types'
 import type { Config } from './config.ts'
+import { VoiceSynthesisProviderError } from './download-error.ts'
 
 /** Verified files and validated synthesis settings sent by the Host. */
 export interface InferenceConfig extends Config {
@@ -45,6 +46,7 @@ export function encodeWave(samples: Float32Array, sampleRate: number): Uint8Arra
  * Load one native vits-melo model; every call synthesizes synchronously in this dedicated process.
  * @param config - verified ONNX paths and explicit CPU/synthesis limits.
  * @returns synchronous synthesis confined to its dedicated process.
+ * @throws VoiceSynthesisProviderError with `SYNTHESIS_AUDIO_EMPTY` when the model returns no samples.
  */
 export function createSynthesizer(config: InferenceConfig): (text: string) => VoiceSynthesisOutput {
   // sherpa-onnx-node publishes a CommonJS Node-API binding with JSDoc but no declarations.
@@ -60,7 +62,7 @@ export function createSynthesizer(config: InferenceConfig): (text: string) => Vo
     const started = performance.now()
     const generated = synthesizer.generate({ text, sid: 0, speed: config.speed })
     const samples = generated.samples
-    if (samples.length === 0) throw new Error('Synthesizer produced no audio')
+    if (samples.length === 0) throw new VoiceSynthesisProviderError('Synthesizer produced no audio', 'SYNTHESIS_AUDIO_EMPTY')
     const audioSeconds = samples.length / generated.sampleRate
     return { audio: encodeWave(samples, generated.sampleRate), audioSeconds,
       synthesisSeconds: (performance.now() - started) / 1000 }

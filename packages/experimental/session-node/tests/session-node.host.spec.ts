@@ -29,7 +29,7 @@ function closedTurnEvents(): readonly SessionEvent[] {
   ]
 }
 
-/** A cold observation stub: a header plus the events above, disposed as a no-op. */
+/** A cold observation stub: a header plus the events above, held by both `events` and `data`; disposed as a no-op. */
 function observation(sessionId: SessionId): SessionObservation {
   const header: SessionHeader = {
     version: SESSION_FORMAT_VERSION,
@@ -37,14 +37,15 @@ function observation(sessionId: SessionId): SessionObservation {
     createdAt: 0,
     isSeeded: false,
   }
+  const events = closedTurnEvents()
   const cut: SessionObservation = {
     source: 'prepared',
     header,
     inheritedEventCount: SessionLogOffset(0),
-    events: closedTurnEvents(),
+    events,
     cursor: SessionSeq(2),
     data: new ReadonlyArraySessionData(
-      checkSessionLog(header.id, header, undefined, undefined, 'snapshot'),
+      checkSessionLog(header.id, header, events, undefined, 'snapshot'),
       // The stub observation never reads projection state, so the bound service stays a placeholder.
       {} as never,
     ).readonlyView(),

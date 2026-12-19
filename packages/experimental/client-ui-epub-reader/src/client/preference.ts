@@ -27,7 +27,7 @@ export function readPaperPreference(): boolean {
 export function writePaperPreference(on: boolean): void {
   try {
     globalThis.localStorage.setItem(PAPER_KEY, on ? 'on' : 'off')
-  } catch {
+  } catch (_blockedStorage) {
     // Blocked storage only loses the choice across reloads.
   }
 }
@@ -54,7 +54,7 @@ export function readSansFontPreference(): boolean {
 export function writeSansFontPreference(sans: boolean): void {
   try {
     globalThis.localStorage.setItem(FONT_KEY, sans ? 'sans' : 'serif')
-  } catch {
+  } catch (_blockedStorage) {
     // Blocked storage only loses the choice across reloads.
   }
 }
@@ -86,7 +86,7 @@ export function readZoomPreference(): number {
 export function writeZoomPreference(zoom: number): void {
   try {
     globalThis.localStorage.setItem(ZOOM_KEY, String(zoom))
-  } catch {
+  } catch (_blockedStorage) {
     // Blocked storage only loses the choice across reloads.
   }
 }

@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { PdfStore } from '../src/store.ts'
+import { PdfFormatError, PdfStore } from '../src/store.ts'
 import { base64Of, pdfFixture, pngFixture } from './fixture.ts'
 
 let root = ''
@@ -24,7 +24,17 @@ describe('PdfStore', () => {
 
   it('rejects bytes without a PDF header', async () => {
     await expect(store.importBook(new TextEncoder().encode('PK-not-a-pdf'), 'x')).rejects.toThrow(/%PDF-/iu)
+    await expect(store.importBook(new TextEncoder().encode('PK-not-a-pdf'), 'x'))
+      .rejects.toMatchObject({ name: 'PdfFormatError', code: 'PDF_BAD_FILE' })
     await expect(store.listBooks()).resolves.toEqual([])
+  })
+
+  it('codes each refusal and keeps the message-only construction on PDF_BAD_FILE', async () => {
+    expect(new PdfFormatError('x')).toMatchObject({ name: 'PdfFormatError', code: 'PDF_BAD_FILE' })
+    await expect(store.saveMetaReport('0', { title: '', pageCount: 1, outline: [] }))
+      .rejects.toMatchObject({ name: 'PdfFormatError', code: 'PDF_NOT_FOUND' })
+    await expect(store.writeShot('0', 'not a uuid', pngFixture()))
+      .rejects.toMatchObject({ name: 'PdfFormatError', code: 'PDF_INVALID_ARGUMENT' })
   })
 
   it('derives the title from the file name and keeps identity stable', async () => {

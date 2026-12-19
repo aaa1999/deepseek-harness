@@ -1,6 +1,7 @@
 /** Authenticated loopback protocol for one serial synthesizer. */
 import { afterEach, expect, it } from 'vitest'
 import type { Server } from 'node:http'
+import { VoiceSynthesisProviderError } from '../src/download-error.ts'
 import { startSynthesisServer } from '../src/process-server.ts'
 
 const servers: { server: Server; port: number }[] = []
@@ -64,4 +65,20 @@ it('surfaces worker failures as 500 responses', async () => {
   })
   expect(response.status).toBe(500)
   expect(await response.json() as { error: string }).toEqual({ error: 'model offline' })
+})
+
+it('carries the name and code of a typed worker failure across the process boundary', async () => {
+  const token = 'c'.repeat(64)
+  const entry = await startSynthesisServer(token, 1024, () => {
+    throw new VoiceSynthesisProviderError('Synthesizer produced no audio', 'SYNTHESIS_AUDIO_EMPTY')
+  })
+  servers.push(entry)
+  const response = await fetch(`http://127.0.0.1:${entry.port}/synthesize`, {
+    method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ text: 'x', language: 'auto' }),
+  })
+  expect(response.status).toBe(500)
+  expect(await response.json()).toEqual({
+    error: 'Synthesizer produced no audio', name: 'VoiceSynthesisProviderError', code: 'SYNTHESIS_AUDIO_EMPTY',
+  })
 })

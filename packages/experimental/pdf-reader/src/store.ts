@@ -15,6 +15,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import type { BookProgress, ImportSource, MetaReport, PdfAnnotation, TocEntry } from './types.ts'
 
 /** The persisted description of one imported book. */
@@ -30,9 +31,28 @@ export interface StoredBookMeta {
   readonly hasCover: boolean
 }
 
-/** A PDF the store refuses: wrong magic, truncated, or not a PDF at all. */
-export class PdfFormatError extends Error {
+/**
+ * Stable {@link PdfFormatError} codes:
+ * - `PDF_BAD_FILE` — the imported bytes carry no `%PDF-` header; choose another file.
+ * - `PDF_NOT_FOUND` — no stored book record carries the id; list the library and pick another.
+ * - `PDF_INVALID_ARGUMENT` — a store argument violates its documented constraint; correct it.
+ */
+export type PdfFormatErrorCode = 'PDF_BAD_FILE' | 'PDF_NOT_FOUND' | 'PDF_INVALID_ARGUMENT'
+
+/** A record the PDF store refuses: an imported file, a book id, or a screenshot id; `code` is one of {@link PdfFormatErrorCode}. */
+export class PdfFormatError extends HarnessError {
   override name = 'PdfFormatError'
+  override readonly code: PdfFormatErrorCode
+
+  /**
+   * @param message - the refused value and the constraint it broke.
+   * @param code - the failure class consumers route on; `PDF_BAD_FILE` when omitted.
+   * @param options - standard `cause` chaining.
+   */
+  constructor(message: string, code: PdfFormatErrorCode = 'PDF_BAD_FILE', options?: ErrorOptions) {
+    super(message, code, options)
+    this.code = code
+  }
 }
 
 /** Read a JSON file, returning the fallback when it is absent. */
@@ -125,7 +145,7 @@ export class PdfStore {
    * @throws {PdfFormatError} when the bytes carry no PDF header.
    */
   async importBook(bytes: Uint8Array, fallbackTitle: string, source: ImportSource | null = null): Promise<StoredBookMeta> {
-    if (!hasPdfMagic(bytes)) throw new PdfFormatError('the file carries no %PDF- header')
+    if (!hasPdfMagic(bytes)) throw new PdfFormatError('the file carries no %PDF- header', 'PDF_BAD_FILE')
     const derived = fallbackTitle.replace(/\.pdf$/iu, '').trim()
     const meta: StoredBookMeta = {
       bookId: randomUUID(),
@@ -153,7 +173,7 @@ export class PdfStore {
    */
   async saveMetaReport(bookId: string, report: MetaReport): Promise<StoredBookMeta> {
     const current = await this.loadMeta(bookId)
-    if (current === null) throw new PdfFormatError(`no such book: ${bookId}`)
+    if (current === null) throw new PdfFormatError(`no such book: ${bookId}`, 'PDF_NOT_FOUND')
     const next: StoredBookMeta = {
       ...current,
       title: report.title === '' ? current.title : report.title,
@@ -244,7 +264,7 @@ export class PdfStore {
    * @param png - the cropped page image's PNG bytes.
    */
   async writeShot(bookId: string, annotationId: string, png: Uint8Array): Promise<void> {
-    if (!/^[\da-f-]{1,64}$/iu.test(annotationId)) throw new PdfFormatError('screenshot id must be a short uuid')
+    if (!/^[\da-f-]{1,64}$/iu.test(annotationId)) throw new PdfFormatError('screenshot id must be a short uuid', 'PDF_INVALID_ARGUMENT')
     await mkdir(this.shotsDir(bookId), { recursive: true })
     await writeFile(join(this.shotsDir(bookId), `${annotationId}.png`), png)
   }

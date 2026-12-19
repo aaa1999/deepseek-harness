@@ -120,7 +120,10 @@ async function measure(target) {
   })())`
   const evaluation = await send(target, 'Runtime.evaluate', { expression, returnByValue: true })
   let metrics = {}
-  try { metrics = JSON.parse(evaluation?.result?.value ?? '{}') } catch { /* treat as unreadable */ }
+  try { metrics = JSON.parse(evaluation?.result?.value ?? '{}') } catch (_unparseableMetrics) {
+    // The page answered with text that is not JSON. The zero geometry and empty title that remain make the
+    // capture fall back to the clamped paper size and the tab title.
+  }
   return {
     scrollWidth: Number(metrics.scrollWidth) || 0,
     scrollHeight: Number(metrics.scrollHeight) || 0,
@@ -171,7 +174,10 @@ async function freezeDynamicMedia(target) {
   })()`
   const evaluation = await send(target, 'Runtime.evaluate', { expression, returnByValue: true }).catch(() => undefined)
   let frozen = {}
-  try { frozen = JSON.parse(evaluation?.result?.value ?? '{}') } catch { /* keep counts zero */ }
+  try { frozen = JSON.parse(evaluation?.result?.value ?? '{}') } catch (_unparseableCounts) {
+    // The page answered with text that is not JSON. The zeroed counts are a summary that no caller reads; the
+    // elements the page could not freeze stay as they are.
+  }
   return frozen
 }
 
@@ -255,10 +261,12 @@ async function streamCapture(guiTabId, { mode, base64, byteLength, title, url, t
 async function waitGuiReady(guiTabId) {
   const deadline = Date.now() + GUI_READY_TIMEOUT_MS
   while (Date.now() < deadline) {
-    try {
-      const pong = await chrome.tabs.sendMessage(guiTabId, { kind: RELAY_PING })
-      if (pong?.ok === true) return pong
-    } catch { /* the tab or its content script is not ready yet */ }
+    let pong
+    try { pong = await chrome.tabs.sendMessage(guiTabId, { kind: RELAY_PING }) } catch (_contentScriptNotReady) {
+      // The tab has no content script answering yet: the GUI page is still loading, or the tab is closing. The
+      // poll continues until the deadline, after which the caller reports the missing plugin.
+    }
+    if (pong?.ok === true) return pong
     await sleep(GUI_READY_POLL_MS)
   }
   return null
@@ -306,13 +314,21 @@ function failure(code, message) {
   return { ok: false, code, message }
 }
 
+/** Run one action-API call; resolves whether it succeeded, so a badge flash stops at its first failure. */
+async function badgeCall(call) {
+  try { await call() } catch (_actionUnavailable) {
+    // The action API is missing or invalidated in this context. The badge only decorates an outcome that the
+    // popup reply already carries.
+    return false
+  }
+  return true
+}
+
 /** Flash the action badge with the capture outcome. */
 async function badge(ok) {
-  try {
-    await chrome.action.setBadgeText({ text: ok ? '✓' : '!' })
-    await chrome.action.setBadgeBackgroundColor({ color: ok ? '#2f9e44' : '#d9480f' })
-    setTimeout(() => { void chrome.action.setBadgeText({ text: '' }) }, 4000)
-  } catch { /* the action may be unavailable in some contexts */ }
+  if (!await badgeCall(() => chrome.action.setBadgeText({ text: ok ? '✓' : '!' }))) return
+  if (!await badgeCall(() => chrome.action.setBadgeBackgroundColor({ color: ok ? '#2f9e44' : '#d9480f' }))) return
+  setTimeout(() => { void chrome.action.setBadgeText({ text: '' }) }, 4000)
 }
 
 /** Message text of any thrown value. */

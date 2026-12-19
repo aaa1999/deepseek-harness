@@ -227,13 +227,16 @@ export function ModelSelect(
       ;(target ?? triggerRef.current)?.focus()
       return
     }
-    const cell = intent.kind === 'detail'
-      ? Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[data-model-menu-pane]') ?? [])
+    let cell: HTMLButtonElement | null | undefined
+    if (intent.kind === 'detail') {
+      cell = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[data-model-menu-pane]') ?? [])
         .find(button => button.dataset.modelMenuPane === intent.pane.key)
-      : intent.kind === 'key'
-        ? Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[data-model-key-row]') ?? [])
-          .find(button => button.dataset.modelKeyRow === intent.provider)
-        : itemRefs.current[intent.kind === 'effort' ? 1 : 0]
+    } else if (intent.kind === 'key') {
+      cell = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[data-model-key-row]') ?? [])
+        .find(button => button.dataset.modelKeyRow === intent.provider)
+    } else {
+      cell = itemRefs.current[intent.kind === 'effort' ? 1 : 0]
+    }
     ;(cell !== null && cell !== undefined && !cell.disabled ? cell : triggerRef.current)?.focus()
   }, [open, pane, showSearch, mobile])
 

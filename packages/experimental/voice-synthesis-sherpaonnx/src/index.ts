@@ -5,6 +5,7 @@ import type {} from '@deepseek-ai/dsh-voice-synthesis'
 import type {} from '@deepseek-ai/dsh-subprocess'
 import type { VoiceSynthesisProviderId } from '@deepseek-ai/dsh-voice-synthesis/types'
 import { Config } from './config.ts'
+import { VoiceSynthesisProviderError } from './download-error.ts'
 import { TtsWorker } from './synthesizer.ts'
 
 export { Config } from './config.ts'
@@ -21,7 +22,9 @@ const languages = ['auto', 'zh', 'en']
  */
 export function apply(ctx: Context, config: Config): void {
   for (const path of [config.dataRoot, config.modelDirectory]) {
-    if (path !== undefined && !isAbsolute(path)) throw new Error(`Synthesis paths must be absolute: ${path}`)
+    if (path !== undefined && !isAbsolute(path)) {
+      throw new VoiceSynthesisProviderError(`Synthesis paths must be absolute: ${path}`, 'SYNTHESIS_INVALID_ARGUMENT')
+    }
   }
   for (const origin of config.modelOrigin === undefined ? config.modelOrigins : [config.modelOrigin]) new URL(origin)
   const worker = new TtsWorker(ctx, config)

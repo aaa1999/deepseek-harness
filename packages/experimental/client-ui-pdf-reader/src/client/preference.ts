@@ -32,7 +32,7 @@ export function readReadingMode(): ReadingMode {
 export function writeReadingMode(mode: ReadingMode): void {
   try {
     globalThis.localStorage.setItem(MODE_KEY, mode)
-  } catch {
+  } catch (_blockedStorage) {
     // Blocked storage only loses the choice across reloads.
   }
 }
@@ -61,7 +61,7 @@ export function readAnnotationColor(): HighlightColor {
 export function writeAnnotationColor(color: HighlightColor): void {
   try {
     globalThis.localStorage.setItem(COLOR_KEY, color)
-  } catch {
+  } catch (_blockedStorage) {
     // Blocked storage only loses the choice across reloads.
   }
 }

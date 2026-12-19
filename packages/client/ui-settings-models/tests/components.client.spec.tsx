@@ -2569,12 +2569,18 @@ describe('ModelsSection', () => {
 })
 
 describe('key slots', () => {
+  /** Stored-key details of one slot: the base and the second slot are saved keys and every other slot is unset. */
+  const storedKeyOf = (ref: string) => {
+    if (ref === 'OPENAI_API_KEY') return { source: 'file', masked: 'sk-••••••••wxyz' }
+    if (ref === 'OPENAI_API_KEY_2') return { source: 'file', masked: 'sk-••••••••q9de' }
+    return {}
+  }
+
   /** Describe answer marking the route's base and second slot as stored keys. */
   const twoStoredKeys = (refs: string[]): Promise<RemoteResult<Record<string, CredentialInfo>>> =>
     Promise.resolve(remoteOk(Object.fromEntries(refs.map(ref => [ref, {
       configured: ref === 'OPENAI_API_KEY' || ref === 'OPENAI_API_KEY_2',
-      ...ref === 'OPENAI_API_KEY' ? { source: 'file', masked: 'sk-••••••••wxyz' }
-        : ref === 'OPENAI_API_KEY_2' ? { source: 'file', masked: 'sk-••••••••q9de' } : {},
+      ...storedKeyOf(ref),
       writable: true,
     }]))))
 

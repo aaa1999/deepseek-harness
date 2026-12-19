@@ -23,6 +23,9 @@
       "path": "../../util/brand"
     },
     {
+      "path": "../../util/error"
+    },
+    {
       "path": "../../workspace/workspace"
     }
   ]

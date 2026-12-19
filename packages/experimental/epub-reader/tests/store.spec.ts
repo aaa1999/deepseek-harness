@@ -70,4 +70,12 @@ describe('EpubStore', () => {
     expect(await store.loadMeta('not a uuid!')).toBeNull()
     expect(await store.loadAnnotations('x/../y')).toBeNull()
   })
+
+  it('codes an unreadable archive and keeps the unzip failure as its cause', async () => {
+    const store = new EpubStore(root)
+    const failure: unknown = await store.importBook(new TextEncoder().encode('not a zip'), 'sample').catch((error: unknown) => error)
+    expect(failure).toMatchObject({ name: 'EpubFormatError', code: 'EPUB_BAD_FILE' })
+    expect(failure).toHaveProperty('cause')
+    expect(await store.listBooks()).toEqual([])
+  })
 })

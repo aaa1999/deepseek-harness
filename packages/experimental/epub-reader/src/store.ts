@@ -114,7 +114,7 @@ export class EpubStore {
     try {
       entries = unzipSync(bytes)
     } catch (error) {
-      throw new EpubFormatError(`not a readable ZIP archive (${error instanceof Error ? error.message : String(error)})`)
+      throw new EpubFormatError(`not a readable ZIP archive (${error instanceof Error ? error.message : String(error)})`, { cause: error })
     }
     const files = new Map(Object.entries(entries))
     const parsed = parseEpub(files)

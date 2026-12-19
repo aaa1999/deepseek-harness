@@ -104,7 +104,9 @@ export class VoiceChatSession {
   async end(): Promise<void> {
     this.active = false
     this.generation++
-    this.synthesis?.abort(new Error('Voice chat ended'))
+    this.synthesis?.abort(
+      /* plain-error: call-end abort reason; readAloud drops it once its signal is aborted */ new Error('Voice chat ended'),
+    )
     this.synthesis = undefined
     this.deps.stopPlayback()
     const capture = this.capture
@@ -127,7 +129,9 @@ export class VoiceChatSession {
     if (!this.active) return
     const phase = this.phase()
     if (phase === 'speaking' || this.synthesis !== undefined) {
-      this.synthesis?.abort(new Error('Interrupted by speech'))
+      this.synthesis?.abort(
+        /* plain-error: barge-in abort reason; readAloud drops it once its signal is aborted */ new Error('Interrupted by speech'),
+      )
       this.synthesis = undefined
       this.deps.stopPlayback()
     }

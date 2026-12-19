@@ -12,7 +12,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Config } from './config.ts'
 import type { VoiceSynthesisPreparationState } from '@deepseek-ai/dsh-voice-synthesis/types'
 import { timeoutOf } from '@deepseek-ai/dsh-timeout'
-import { classifyDownloadFailure, VoiceSynthesisDownloadError } from './download-error.ts'
+import { classifyDownloadFailure, VoiceSynthesisDownloadError, VoiceSynthesisProviderError } from './download-error.ts'
 
 /** Release-pinned downloadable file. */
 export interface Asset {
@@ -51,7 +51,9 @@ async function matchesAsset(path: string, asset: { sha256: string; bytes: number
   signal.throwIfAborted()
   try {
     const info = await stat(path)
-    if (!info.isFile()) throw new Error(`Synthesis asset is not a regular file: ${path}`)
+    if (!info.isFile()) {
+      throw new VoiceSynthesisProviderError(`Synthesis asset is not a regular file: ${path}`, 'SYNTHESIS_MODEL_CORRUPT')
+    }
     if (info.size !== asset.bytes) return false
     const digest = createHash('sha256')
     for await (const chunk of createReadStream(path, { signal })) digest.update(chunk as Buffer)
@@ -64,7 +66,10 @@ async function matchesAsset(path: string, asset: { sha256: string; bytes: number
 
 function resolveRuntime(config: Config) {
   const supported = ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']
-  if (!supported.includes(`${process.platform}-${process.arch}`)) throw new Error(`Local synthesis is unavailable for ${process.platform}-${process.arch}`)
+  if (!supported.includes(`${process.platform}-${process.arch}`)) {
+    throw new VoiceSynthesisProviderError(`Local synthesis is unavailable for ${process.platform}-${process.arch}`,
+      'SYNTHESIS_PLATFORM_UNSUPPORTED')
+  }
   const lock = JSON.parse(readFileSync(new URL('../runtime/assets.json', import.meta.url), 'utf8')) as RuntimeLock
   const modelRoot = config.modelDirectory ?? join(config.dataRoot, 'models', 'vits-melo')
   const paths: RuntimePaths = {
@@ -162,6 +167,7 @@ export async function downloadAsset(asset: Asset, root: string, signal: AbortSig
  * @param archive - verified archive path.
  * @param directory - existing extraction directory.
  * @param signal - preparation cancellation or deadline.
+ * @throws VoiceSynthesisProviderError with `SYNTHESIS_EXTRACT_FAILED` when `tar` cannot start or exits unsuccessfully.
  */
 async function extractArchive(archive: string, directory: string, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted()
@@ -171,12 +177,14 @@ async function extractArchive(archive: string, directory: string, signal: AbortS
     signal.addEventListener('abort', abort, { once: true })
     child.on('error', (error) => {
       signal.removeEventListener('abort', abort)
-      reject(new Error(`Unable to extract synthesis model: ${error.message}`, { cause: error }))
+      reject(new VoiceSynthesisProviderError(`Unable to extract synthesis model: ${error.message}`, 'SYNTHESIS_EXTRACT_FAILED',
+        { cause: error }))
     })
     child.on('close', (code) => {
       signal.removeEventListener('abort', abort)
       if (code === 0) resolve()
-      else reject(new Error(`Synthesis model extraction failed with exit code ${String(code)}`))
+      else reject(new VoiceSynthesisProviderError(`Synthesis model extraction failed with exit code ${String(code)}`,
+        'SYNTHESIS_EXTRACT_FAILED'))
     })
   })
 }
@@ -216,6 +224,7 @@ export async function downloadArchive(lock: RuntimeLock, modelRoot: string, conf
  * @param signal - preparation cancellation or deadline.
  * @param report - Host-owned progress publisher.
  * @returns verified model and worker paths.
+ * @throws VoiceSynthesisProviderError with `SYNTHESIS_MODEL_CORRUPT` when the model files fail verification.
  */
 export async function prepareRuntime(_ctx: Context, config: Config, signal: AbortSignal,
   report: (state: VoiceSynthesisPreparationState) => void = () => {}): Promise<RuntimePaths> {
@@ -238,6 +247,9 @@ export async function prepareRuntime(_ctx: Context, config: Config, signal: Abor
     }
   }
   report({ phase: 'checking', step: 'verify', startedAt: Date.now() })
-  if (!await verifyRuntime(config, paths, lock, signal)) throw new Error('Synthesis model verification failed: missing or corrupted model files')
+  if (!await verifyRuntime(config, paths, lock, signal)) {
+    throw new VoiceSynthesisProviderError('Synthesis model verification failed: missing or corrupted model files',
+      'SYNTHESIS_MODEL_CORRUPT')
+  }
   return paths
 }

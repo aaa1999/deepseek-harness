@@ -57,6 +57,7 @@ describe('parseEpub', () => {
 
   it('rejects archives without EPUB structure', () => {
     expect(() => parseEpub(new Map())).toThrow(/container/i)
+    expect(() => parseEpub(new Map())).toThrow(expect.objectContaining({ name: 'EpubFormatError', code: 'EPUB_BAD_FILE' }))
     expect(() => parseEpub(new Map([['META-INF/container.xml', new Uint8Array()]]))).toThrow(/root file/i)
   })
 })

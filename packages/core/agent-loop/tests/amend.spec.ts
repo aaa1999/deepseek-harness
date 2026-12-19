@@ -95,7 +95,9 @@ describe('amend admission', () => {
       content: [{ type: 'text', text: 'inverted' }],
       source: { kind: 'amend', revises: 'msg-x' as MessageId, startSeq, endSeq },
     })
-    expect(() => admittedSurfaceIntent(agent.session, message)).toThrow('is not a current surface range')
+    const claim = (): unknown => admittedSurfaceIntent(agent.session, message)
+    expect(claim).toThrow('is not a current surface range')
+    expect(claim).toThrow(expect.objectContaining({ name: 'AmendError', code: 'AMEND_INVALID_RANGE' }))
   })
 
   it('rejects an amend range that no longer names a current surface range', async () => {
@@ -108,6 +110,8 @@ describe('amend admission', () => {
       content: [{ type: 'text', text: 'stale' }],
       source: { kind: 'amend', revises: 'msg-stale' as MessageId, startSeq: SessionSeq(4), endSeq: SessionSeq(7) },
     })
-    expect(() => admittedSurfaceIntent(agent.session, message)).toThrow('is not a current surface range')
+    const claim = (): unknown => admittedSurfaceIntent(agent.session, message)
+    expect(claim).toThrow('is not a current surface range')
+    expect(claim).toThrow(expect.objectContaining({ name: 'AmendError', code: 'AMEND_INVALID_RANGE' }))
   })
 })

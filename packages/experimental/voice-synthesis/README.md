@@ -39,6 +39,8 @@ Providers advertise preparation origins through `downloadSources`. `prepare(id, 
 
 `resolve()` captures the provider instance, text and language. `synthesize()` rejects a withdrawn or replaced registration. A registration disposer closes admission, aborts accepted requests and joins provider settlement; providers must honor cancellation. No fallback selects a different synthesizer or sends text elsewhere.
 
+Routing failures throw `VoiceSynthesisError`, whose stable `code` names the failed step, such as `SYNTHESIS_PROVIDER_UNAVAILABLE` or `SYNTHESIS_LANGUAGE_UNSUPPORTED`. Service disposal and a withdrawn registration cancel accepted requests with the same class as the abort reason.
+
 `defaultProvider` and `language` are volatile Config fields: `configure()` writes the supplied fields into this plugin's profile entry through the `settings` service, and the running instance reads the updated values without remounting; composition defaults apply until an override is saved. Settings addresses the entry by its configured id (`entry.options.id`), without the Loader's Include path. `configure()` fails without `settings` or a profile entry, and rejects a language unsupported by the selected provider before saving. Provider-owned preparation is observed through complete `VoiceSynthesisSnapshot` values; closing an observer never cancels preparation.
 
 </details>

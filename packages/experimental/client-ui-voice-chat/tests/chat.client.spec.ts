@@ -1,6 +1,7 @@
-/** Conversation loop: auto-submit, read-aloud, barge-in and replay suppression. */
+/** Conversation loop: auto-submit, read-aloud, barge-in and replay suppression; the typed capture failure. */
 import { describe, expect, it, vi } from 'vitest'
 import { VoiceChatSession, type VoiceCapture, type VoiceChatDeps } from '../src/client/chat.ts'
+import { RecordingError, type RecordingErrorKind } from '../src/client/capture.ts'
 
 /** A fake microphone that exposes its callbacks to the test. */
 function fakeCapture() {
@@ -135,5 +136,21 @@ describe('voice chat loop', () => {
     session.retry()
     expect(session.phase()).toBe('ready')
     await session.end()
+  })
+})
+
+describe('RecordingError', () => {
+  it('carries each capture condition as its kind, message, and stable code', () => {
+    const codes: readonly [RecordingErrorKind, string][] = [
+      ['unavailable', 'VOICE_CHAT_CAPTURE_UNAVAILABLE'],
+      ['permission', 'VOICE_CHAT_CAPTURE_PERMISSION_DENIED'],
+      ['empty', 'VOICE_CHAT_CAPTURE_EMPTY'],
+      ['cancelled', 'VOICE_CHAT_CAPTURE_CANCELLED'],
+      ['interrupted', 'VOICE_CHAT_CAPTURE_INTERRUPTED'],
+      ['deviceMissing', 'VOICE_CHAT_CAPTURE_DEVICE_MISSING'],
+    ]
+    for (const [kind, code] of codes) {
+      expect(new RecordingError(kind)).toMatchObject({ name: 'RecordingError', kind, message: kind, code })
+    }
   })
 })

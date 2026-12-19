@@ -51,8 +51,10 @@ export function apply(ctx: ClientContext): (() => Promise<void>) | (() => void) 
       token: ensureToken(),
       importBook: (fileName, pdfBase64, source, signal) => scope.remote.pdfReader.importBook(fileName, pdfBase64, source, signal),
       selectPanel: () => {
-        // Best effort: without the reader panel installed the shelf itself stays the feedback.
-        try { scope.layout.selectPanel(PDF_READER_PANEL_ID) } catch { /* panel not registered */ }
+        try { scope.layout.selectPanel(PDF_READER_PANEL_ID) } catch (_panelUnregistered) {
+          // Without the reader plugin this GUI registers no `pdfReader` panel; the import already succeeded and the
+          // shelf row is the feedback.
+        }
       },
       onImported: (book) => { window.dispatchEvent(new CustomEvent(OPEN_BOOK_EVENT, { detail: { bookId: book.bookId } })) },
       send: (envelope) => { window.postMessage(envelope, window.location.origin) },

@@ -111,7 +111,7 @@ it('opens a call, forwards feedback, and releases the microphone on end', async 
     expect(audio.trackStop).toHaveBeenCalled()
   } finally {
     vi.unstubAllGlobals()
-    try { await b.ctx.fiber.dispose() } catch { /* already disposed */ }
+    await b.ctx.fiber.dispose()
   }
 })
 

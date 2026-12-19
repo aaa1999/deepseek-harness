@@ -329,8 +329,9 @@ describe('TweetController workspace registration', () => {
     const ctx = new Context()
     roots.push(ctx)
     ctx.provide('workspaceRegistry', { get: () => undefined } as never)
-    await expect(ctx.plugin(TweetController, { workspacePath: 'relative/dir' }))
-      .rejects.toThrow('tweet: workspacePath must be an absolute directory path when set')
+    const mounting = ctx.plugin(TweetController, { workspacePath: 'relative/dir' })
+    await expect(mounting).rejects.toThrow('tweet: workspacePath must be an absolute directory path when set')
+    await expect(mounting).rejects.toMatchObject({ name: 'TweetError', code: 'TWEET_INVALID_CONFIG' })
   })
 })
 

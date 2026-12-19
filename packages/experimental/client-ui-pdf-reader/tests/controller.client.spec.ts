@@ -236,6 +236,28 @@ describe('ReaderController', () => {
     expect(Object.values(reader.store.getSnapshot().streams)[0]).toMatchObject({ error: 'model offline' })
   })
 
+  it('reports a stream that ends without its done chunk and saves nothing', async () => {
+    const { reader, remote } = controller()
+    await reader.loadLibrary()
+    reader.openBook('b1')
+    await vi.runAllTimersAsync()
+    remote.explain.mockImplementationOnce(() => streamHandle((async function* (): AsyncIterable<TreatChunk> {
+      yield { type: 'meta', model: 'm1' }
+    })()))
+    reader.treat(selection, 'translate')
+    await vi.runAllTimersAsync()
+    expect(remote.saveAnnotation).not.toHaveBeenCalled()
+    expect(Object.values(reader.store.getSnapshot().streams)[0]).toMatchObject({ error: 'The treatment stream ended without text' })
+
+    remote.askImage.mockImplementationOnce(() => streamHandle((async function* (): AsyncIterable<TreatChunk> {
+      yield { type: 'meta', model: 'm1' }
+    })()))
+    reader.askShot({ bookId: 'b1', page: 2, rect: { x: 0.1, y: 0.1, width: 0.5, height: 0.3 }, pngBase64: 'aGk=', question: '解释这块' })
+    await vi.runAllTimersAsync()
+    expect(remote.saveAnnotation).not.toHaveBeenCalled()
+    expect(Object.values(reader.store.getSnapshot().shots)[0]).toMatchObject({ error: 'The answer stream ended without text' })
+  })
+
   it('streams a screenshot answer and persists the crop URL the done chunk carried', async () => {
     const { reader, remote } = controller()
     await reader.loadLibrary()
@@ -308,6 +330,24 @@ describe('ReaderController', () => {
     // The reload the callback fires is this test's only shelf load.
     expect(remote.list.mock.calls.length).toBe(1)
     expect(reader.store.getSnapshot().library.status).toBe('ready')
+  })
+
+  it('lists the vision models for the ask popover and keeps them when the catalog call fails', async () => {
+    const { reader, remote } = controller()
+    await reader.loadShotCatalog()
+    expect(reader.store.getSnapshot()).toMatchObject({
+      shotCatalog: [{ provider: 'deepseek-official', model: 'deepseek-v4-flash-vision-exp', name: 'DeepSeek Vision' }],
+      shotEffective: 'deepseek-official · DeepSeek Chat',
+    })
+
+    remote.treatmentModels.mockRejectedValueOnce(new Error('offline'))
+    await reader.loadShotCatalog()
+    remote.treatmentModels.mockResolvedValueOnce({ ok: false, error: new RemoteError('pdf/no-model', 'none', { reason: 'no-selection' }) })
+    await reader.loadShotCatalog()
+    expect(reader.store.getSnapshot()).toMatchObject({
+      shotCatalog: [{ provider: 'deepseek-official', model: 'deepseek-v4-flash-vision-exp', name: 'DeepSeek Vision' }],
+      shotEffective: 'deepseek-official · DeepSeek Chat',
+    })
   })
 
   it('aborts in-flight streams on dispose', async () => {

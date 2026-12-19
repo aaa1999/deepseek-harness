@@ -39,6 +39,8 @@ kind: "package-reference"
 
 推理运行在受管子进程中，经 loopback HTTP 加进程内 token 访问；worker 先在 stdout 上发布端口，之后每次合成服务一个 JSON 请求。激活时只检查磁盘缓存，不下载也不加载模型。首次合成唤醒 worker；`idleTimeoutMs`（默认 5 分钟）到期后停止进程，`maxPending`（默认 4）限制队列长度，卸载时等待已接受的任务完成。`maxTextBytes`、`maxAudioBytes`、`prepareTimeoutMs`、`synthesisTimeoutMs` 和 `graceMs` 约束输入、输出和进程生命周期。
 
+除超时和调用方取消外，失败抛出 `VoiceSynthesisProviderError`，其稳定的 `code` 指明失败的步骤。下载失败抛出 `VoiceSynthesisDownloadError`，它还在失败后的准备状态中携带安全的 `download` 诊断信息。worker 在错误响应中返回自身失败的 `name` 和 `code`，Host 据此重建同一个失败类。
+
 </details>
 
 -----

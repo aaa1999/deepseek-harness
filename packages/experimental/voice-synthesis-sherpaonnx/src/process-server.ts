@@ -2,9 +2,22 @@
 import { createServer, type Server } from 'node:http'
 import { timingSafeEqual } from 'node:crypto'
 import type { VoiceSynthesisOutput } from '@deepseek-ai/dsh-voice-synthesis/types'
+import { HarnessError } from '@deepseek-ai/dsh-error'
+
+/**
+ * JSON body for a failed synthesis. A HarnessError keeps its `name` and `code`, so the Host rebuilds the same failure
+ * class across the process boundary.
+ * @param error - value thrown while serving one synthesis request.
+ * @returns the failure message, plus `name` and `code` for a HarnessError.
+ */
+function failure(error: unknown): object {
+  const message = error instanceof Error ? error.message : String(error)
+  return error instanceof HarnessError ? { error: message, name: error.name, code: error.code } : { error: message }
+}
 
 /**
  * Bind an ephemeral loopback listener; model loading completes before readiness is published.
+ * A synthesis that throws answers 500 with {@link failure} of the thrown value.
  * @param token - private per-process authentication secret.
  * @param maxTextBytes - maximum retained request bytes.
  * @param synthesize - synchronous synthesis owned by this process.
@@ -49,7 +62,7 @@ export async function startSynthesisServer(token: string, maxTextBytes: number,
         reply(200, { audio: Buffer.from(output.audio).toString('base64'),
           audioSeconds: output.audioSeconds, synthesisSeconds: output.synthesisSeconds })
       } catch (error) {
-        reply(500, { error: error instanceof Error ? error.message : String(error) })
+        reply(500, failure(error))
       }
     })()
   })

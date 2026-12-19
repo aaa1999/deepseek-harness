@@ -7,15 +7,36 @@ import type { VoiceSynthesisInput, VoiceSynthesisOutput, VoiceSynthesisPreparati
 import { deadline } from '@deepseek-ai/dsh-timeout'
 import { z } from 'zod'
 import type { Config } from './config.ts'
-import { VoiceSynthesisDownloadError } from './download-error.ts'
+import {
+  VOICE_SYNTHESIS_PROVIDER_ERROR_CODES,
+  VoiceSynthesisDownloadError,
+  VoiceSynthesisProviderError,
+} from './download-error.ts'
 import { inspectRuntime, prepareRuntime, type RuntimePaths } from './runtime.ts'
 
 const synthesisSchema = z.object({
   audio: z.string(), audioSeconds: z.number().nonnegative(), synthesisSeconds: z.number().nonnegative(),
 }).strict()
 
+/** Body of a failed worker response; `name` and `code` are present when the worker failed with a HarnessError. */
+const failureSchema = z.object({
+  error: z.string(), name: z.string().optional(), code: z.string().optional(),
+})
+
 /** A request the worker rejected as malformed; the worker stays warm for retries. */
-export class VoiceSynthesisInputError extends Error {}
+export class VoiceSynthesisInputError extends VoiceSynthesisProviderError {
+  override readonly code: 'SYNTHESIS_INVALID_ARGUMENT'
+
+  /**
+   * @param message - the worker's rejection text.
+   * @param options - standard `cause` chaining.
+   */
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, 'SYNTHESIS_INVALID_ARGUMENT', options)
+    this.name = 'VoiceSynthesisInputError'
+    this.code = 'SYNTHESIS_INVALID_ARGUMENT'
+  }
+}
 
 interface Worker {
   readonly handle: SubprocessHandle
@@ -28,7 +49,10 @@ interface Worker {
 function waitFor<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted()
   return new Promise((resolve, reject) => {
-    const abort = (): void => { reject(signal.reason instanceof Error ? signal.reason : new Error('Synthesis operation cancelled')) }
+    const abort = (): void => {
+      reject(signal.reason instanceof Error ? signal.reason
+        : new VoiceSynthesisProviderError('Synthesis operation cancelled', 'SYNTHESIS_CANCELLED'))
+    }
     signal.addEventListener('abort', abort, { once: true })
     void pending.then(resolve, reject).finally(() => { signal.removeEventListener('abort', abort) })
   })
@@ -40,30 +64,53 @@ function waitFor<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
  * @param limit - maximum readiness bytes.
  * @param signal - startup deadline or caller cancellation.
  * @returns dynamically allocated loopback port.
+ * @throws VoiceSynthesisProviderError with `SYNTHESIS_WORKER_START_FAILED` when stdout is missing, the frame is invalid
+ *   or oversized, or the worker exits first.
  */
 export async function readReady(handle: SubprocessHandle, limit: number, signal: AbortSignal): Promise<number> {
-  if (!handle.stdout) throw new Error('Synthesis worker stdout is unavailable')
+  if (!handle.stdout) throw new VoiceSynthesisProviderError('Synthesis worker stdout is unavailable', 'SYNTHESIS_WORKER_START_FAILED')
   signal.throwIfAborted()
   const stdout = handle.stdout
   let text = ''
   const pending = Promise.withResolvers<number>()
   const data = (chunk: Buffer): void => {
     text += chunk.toString('utf8')
-    if (Buffer.byteLength(text) > limit) { pending.reject(new Error('Synthesis worker readiness exceeded its byte limit')); return }
+    if (Buffer.byteLength(text) > limit) {
+      pending.reject(new VoiceSynthesisProviderError('Synthesis worker readiness exceeded its byte limit',
+        'SYNTHESIS_WORKER_START_FAILED'))
+      return
+    }
     const end = text.indexOf('\n')
     if (end < 0) return
     try {
       const value = z.object({ port: z.number().int().min(1).max(65535) }).strict().parse(JSON.parse(text.slice(0, end)))
       pending.resolve(value.port)
-    } catch (error) { pending.reject(new Error('Invalid synthesis worker readiness', { cause: error })) }
+    } catch (error) {
+      pending.reject(new VoiceSynthesisProviderError('Invalid synthesis worker readiness', 'SYNTHESIS_WORKER_START_FAILED',
+        { cause: error }))
+    }
   }
   stdout.on('data', data)
   stdout.on('error', pending.reject)
   void handle.done.then(() => {
-    pending.reject(new Error(`Synthesis worker exited before readiness: ${handle.collected.stderr?.readFrom(0).text}`))
+    pending.reject(new VoiceSynthesisProviderError(
+      `Synthesis worker exited before readiness: ${handle.collected.stderr?.readFrom(0).text}`, 'SYNTHESIS_WORKER_START_FAILED'))
   }, pending.reject)
   try { return await waitFor(pending.promise, signal) }
   finally { stdout.off('data', data); stdout.off('error', pending.reject); stdout.resume() }
+}
+
+/**
+ * Rebuild the provider failure that the worker reported over loopback HTTP.
+ * @param failure - decoded body of the failed worker response.
+ * @returns the failure with the `name` and `code` the worker sent; every other body is `SYNTHESIS_WORKER_FAILED`.
+ */
+function workerFailure(failure: z.infer<typeof failureSchema>): VoiceSynthesisProviderError {
+  const code = z.enum(VOICE_SYNTHESIS_PROVIDER_ERROR_CODES).safeParse(failure.code)
+  if (failure.name === 'VoiceSynthesisProviderError' && code.success) {
+    return new VoiceSynthesisProviderError(failure.error, code.data)
+  }
+  return new VoiceSynthesisProviderError(failure.error, 'SYNTHESIS_WORKER_FAILED')
 }
 
 /**
@@ -71,10 +118,12 @@ export async function readReady(handle: SubprocessHandle, limit: number, signal:
  * @param response - private authenticated worker response.
  * @param limit - maximum bytes retained before JSON parsing.
  * @param maxAudioBytes - maximum accepted decoded audio bytes.
- * @returns validated final synthesis; marked input rejections throw VoiceSynthesisInputError.
+ * @returns validated final synthesis.
+ * @throws VoiceSynthesisInputError for a request the worker rejected with status 400. Every other worker failure or
+ *   invalid response throws VoiceSynthesisProviderError; a typed worker failure keeps its `code`.
  */
 export async function readSynthesis(response: Response, limit: number, maxAudioBytes: number): Promise<VoiceSynthesisOutput> {
-  if (!response.body) throw new Error('Synthesis worker returned no response')
+  if (!response.body) throw new VoiceSynthesisProviderError('Synthesis worker returned no response', 'SYNTHESIS_WORKER_FAILED')
   const reader = response.body.getReader()
   const chunks: Uint8Array[] = []
   let length = 0
@@ -83,7 +132,9 @@ export async function readSynthesis(response: Response, limit: number, maxAudioB
       const { done, value } = await reader.read()
       if (done) break
       length += value.length
-      if (length > limit) throw new Error('Synthesis response exceeded its byte limit')
+      if (length > limit) {
+        throw new VoiceSynthesisProviderError('Synthesis response exceeded its byte limit', 'SYNTHESIS_OUTPUT_TOO_LARGE')
+      }
       chunks.push(value)
     }
   } finally {
@@ -92,15 +143,19 @@ export async function readSynthesis(response: Response, limit: number, maxAudioB
   }
   const value: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
   if (!response.ok) {
-    const failure = z.object({ error: z.string() }).parse(value)
+    const failure = failureSchema.parse(value)
     if (response.status === 400) throw new VoiceSynthesisInputError(failure.error)
-    throw new Error(failure.error)
+    throw workerFailure(failure)
   }
   const parsed = synthesisSchema.parse(value)
   const audio = Buffer.from(parsed.audio, 'base64')
-  if (audio.toString('base64') !== parsed.audio) throw new Error('Audio must use canonical base64 encoding')
-  if (audio.length > maxAudioBytes) throw new Error('Synthesized audio exceeds the configured byte limit')
-  if (audio.length < 44) throw new Error('Synthesized audio is empty')
+  if (audio.toString('base64') !== parsed.audio) {
+    throw new VoiceSynthesisProviderError('Audio must use canonical base64 encoding', 'SYNTHESIS_WORKER_FAILED')
+  }
+  if (audio.length > maxAudioBytes) {
+    throw new VoiceSynthesisProviderError('Synthesized audio exceeds the configured byte limit', 'SYNTHESIS_OUTPUT_TOO_LARGE')
+  }
+  if (audio.length < 44) throw new VoiceSynthesisProviderError('Synthesized audio is empty', 'SYNTHESIS_AUDIO_EMPTY')
   return { audio, audioSeconds: parsed.audioSeconds, synthesisSeconds: parsed.synthesisSeconds }
 }
 
@@ -120,8 +175,9 @@ export class TtsWorker {
   private preparing: { abort: AbortController; settled: Promise<void>; completed: boolean; downloadSource: string | undefined } | undefined
 
   constructor(private readonly ctx: Context, private readonly config: Config) {
+    const origins = config.modelOrigin === undefined ? config.modelOrigins : [config.modelOrigin]
     this.downloadSources = config.modelDirectory !== undefined ? []
-      : [...new Set((config.modelOrigin === undefined ? config.modelOrigins : [config.modelOrigin]).map(origin => new URL(origin).origin))]
+      : [...new Set(origins.map(origin => new URL(origin).origin))]
     const kinds: VoiceSynthesisPreparationStepKind[] = ['check']
     if (config.modelDirectory === undefined) kinds.push('model')
     kinds.push('verify', 'load')
@@ -184,16 +240,22 @@ export class TtsWorker {
   /**
    * Start or join one Host-owned preparation task with a fixed download source.
    * @param options - omitted source uses deployment policy; a manual source must be advertised and disables fallback.
+   * @throws VoiceSynthesisProviderError with `SYNTHESIS_INVALID_ARGUMENT` for a source that is not advertised, and with
+   *   `SYNTHESIS_PREPARATION_CONFLICT` while a task with another source is active.
    */
   prepare(options: VoiceSynthesisPreparationOptions = {}): void {
     const source = options.downloadSource
-    if (source !== undefined && !this.downloadSources.includes(source)) throw new Error('Synthesis download source is unavailable')
+    if (source !== undefined && !this.downloadSources.includes(source)) {
+      throw new VoiceSynthesisProviderError('Synthesis download source is unavailable', 'SYNTHESIS_INVALID_ARGUMENT')
+    }
     const config = source === undefined ? this.config : Object.assign({}, this.config, { modelOrigin: source })
     this.runPreparation(async (signal) => { await this.start(signal, config) }, source)
   }
 
   private runPreparation(run: (signal: AbortSignal) => Promise<void>, downloadSource?: string): void {
-    if (this.preparing && this.preparing.downloadSource !== downloadSource) throw new Error('Cancel preparation before changing its download source')
+    if (this.preparing && this.preparing.downloadSource !== downloadSource) {
+      throw new VoiceSynthesisProviderError('Cancel preparation before changing its download source', 'SYNTHESIS_PREPARATION_CONFLICT')
+    }
     if (this.preparing || this.worker) return
     this.lifetime.signal.throwIfAborted()
     const abort = new AbortController()
@@ -202,9 +264,9 @@ export class TtsWorker {
     task.settled = this.enqueue(run, abort.signal)
       .catch((error: unknown) => {
         if (this.lifetime.signal.aborted) return
-        this.publish(abort.signal.aborted ? { phase: 'cancelled' }
-          : { phase: 'failed', message: error instanceof Error ? error.message : String(error),
-            ...error instanceof VoiceSynthesisDownloadError ? { download: error.download } : {} })
+        if (abort.signal.aborted) { this.publish({ phase: 'cancelled' }); return }
+        this.publish({ phase: 'failed', message: error instanceof Error ? error.message : String(error),
+          ...error instanceof VoiceSynthesisDownloadError ? { download: error.download } : {} })
       }).finally(() => { this.preparing = undefined })
   }
 
@@ -214,7 +276,7 @@ export class TtsWorker {
     if (!task) return
     if (!task.completed) {
       this.publish({ phase: 'cancelling', startedAt: Date.now() })
-      task.abort.abort(new Error('Synthesis preparation cancelled'))
+      task.abort.abort(new VoiceSynthesisProviderError('Synthesis preparation cancelled', 'SYNTHESIS_CANCELLED'))
     }
     await task.settled
   }
@@ -225,6 +287,8 @@ export class TtsWorker {
    * @param input - complete text and language hint.
    * @param signal - caller cancellation.
    * @returns synthesized audio; cancelled waiting jobs never acquire the worker.
+   * @throws VoiceSynthesisProviderError with `SYNTHESIS_NOT_PREPARED` while no verified resources are prepared, and with
+   *   `SYNTHESIS_QUEUE_FULL` once `maxPending` syntheses are admitted.
    */
   async synthesize(input: VoiceSynthesisInput, signal: AbortSignal): Promise<VoiceSynthesisOutput> {
     return await this.enqueue(async combined => await this.execute(input, combined), signal)
@@ -233,7 +297,7 @@ export class TtsWorker {
   private async enqueue<T>(run: (signal: AbortSignal) => Promise<T>, signal: AbortSignal): Promise<T> {
     const combined = AbortSignal.any([signal, this.lifetime.signal])
     combined.throwIfAborted()
-    if (this.pending >= this.config.maxPending) throw new Error('Synthesis queue is full')
+    if (this.pending >= this.config.maxPending) throw new VoiceSynthesisProviderError('Synthesis queue is full', 'SYNTHESIS_QUEUE_FULL')
     clearTimeout(this.idle)
     this.pending++
     const job = this.tail.then(async () => {
@@ -289,7 +353,9 @@ export class TtsWorker {
 
   private async execute(input: VoiceSynthesisInput, signal: AbortSignal): Promise<VoiceSynthesisOutput> {
     const phase = this.state.phase
-    if (phase !== 'ready' && phase !== 'standby') throw new Error('Prepare the local synthesis provider before speaking')
+    if (phase !== 'ready' && phase !== 'standby') {
+      throw new VoiceSynthesisProviderError('Prepare the local synthesis provider before speaking', 'SYNTHESIS_NOT_PREPARED')
+    }
     try {
       const worker = await this.start(signal)
       using call = deadline(signal, this.config.synthesisTimeoutMs, 'SPEECH_SYNTHESIS_TIMEOUT')
@@ -324,7 +390,7 @@ export class TtsWorker {
   /** Stop the local synthesizer. @returns after admission closes, queued jobs settle, and the managed worker exits. */
   async dispose(): Promise<void> {
     this.listeners.clear()
-    this.lifetime.abort(new Error('vits-melo provider disposed'))
+    this.lifetime.abort(new VoiceSynthesisProviderError('vits-melo provider disposed', 'SYNTHESIS_UNAVAILABLE'))
     clearTimeout(this.idle)
     try { await this.tail } finally { await this.stop() }
     await this.preparing?.settled

@@ -598,48 +598,51 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
        * last one; with a successor kept it is the Use-then-Remove flow instead,
        * because an unset under a still-named reference is a missing credential.
        */
-      const removeControl = slotRemoved.has(ref)
-        ? <span className={styles['keySlotRemoved']}>{t('keySlotRemoved')}</span>
-        : ref === activeRef
-          ? (
-            <button
-              type="button"
-              className={styles['secondaryButton']}
-              aria-label={t('keyRemoveNamed').replace('{ref}', () => ref)}
-              {...keptSlots.some(({ ref: kept }) => kept !== ref)
-                ? { title: t('keyRemoveActiveTitle'), disabled: true }
-                : {
-                  disabled: disabled || keyRemoval?.removed === true,
-                  onClick: () => {
-                    setKeyDraft({ ref })
-                    setFailure(undefined)
-                  },
-                }}
-            >
-              {t('remove')}
-            </button>
-          )
-          : info.writable
-            ? (
-              <button
-                type="button"
-                className={styles['secondaryButton']}
-                aria-label={t('keyRemoveNamed').replace('{ref}', () => ref)}
-                disabled={disabled}
-                onClick={() => {
-                  setSlotRemovals((current) => {
-                    const next = new Set(current)
-                    if (next.has(ref)) next.delete(ref)
-                    else next.add(ref)
-                    return next
-                  })
+      let removeControl: ReactNode
+      if (slotRemoved.has(ref)) {
+        removeControl = <span className={styles['keySlotRemoved']}>{t('keySlotRemoved')}</span>
+      } else if (ref === activeRef) {
+        removeControl = (
+          <button
+            type="button"
+            className={styles['secondaryButton']}
+            aria-label={t('keyRemoveNamed').replace('{ref}', () => ref)}
+            {...keptSlots.some(({ ref: kept }) => kept !== ref)
+              ? { title: t('keyRemoveActiveTitle'), disabled: true }
+              : {
+                disabled: disabled || keyRemoval?.removed === true,
+                onClick: () => {
+                  setKeyDraft({ ref })
                   setFailure(undefined)
-                }}
-              >
-                {t(slotRemovals.has(ref) ? 'cancel' : 'remove')}
-              </button>
-            )
-            : null
+                },
+              }}
+          >
+            {t('remove')}
+          </button>
+        )
+      } else if (info.writable) {
+        removeControl = (
+          <button
+            type="button"
+            className={styles['secondaryButton']}
+            aria-label={t('keyRemoveNamed').replace('{ref}', () => ref)}
+            disabled={disabled}
+            onClick={() => {
+              setSlotRemovals((current) => {
+                const next = new Set(current)
+                if (next.has(ref)) next.delete(ref)
+                else next.add(ref)
+                return next
+              })
+              setFailure(undefined)
+            }}
+          >
+            {t(slotRemovals.has(ref) ? 'cancel' : 'remove')}
+          </button>
+        )
+      } else {
+        removeControl = null
+      }
       const pending = slotRemovals.has(ref) || keyRemoval?.ref === ref && keyRemoval.removed !== true
       return (
         <li key={ref} className={styles['keySlotRow']}>
@@ -652,8 +655,9 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       )
     }
     /** The Add affordance: offered while a slot is free, explained when none is. */
-    const addControl: ReactNode = addKeyDraft === undefined
-      ? freeSlot === undefined
+    let addControl: ReactNode
+    if (addKeyDraft === undefined) {
+      addControl = freeSlot === undefined
         ? <p className={styles['advancedHint']}>{t('keySlotsFull')}</p>
         : (
           <button
@@ -665,7 +669,8 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
             {t('keyAdd')}
           </button>
         )
-      : (
+    } else {
+      addControl = (
         <div className={styles['keySlotAdd']}>
           <ApiKeyInput
             t={t}
@@ -682,6 +687,15 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
           </button>
         </div>
       )
+    }
+    /** The saved key this draft would replace; its clear action is offered only while it is the route's last writable key. */
+    const savedKey = (info: CredentialInfo, ref: string): { masked: string | undefined; clear?: () => void } => {
+      if (!info.writable || !soleSavedKey) return { masked: info.masked }
+      return {
+        masked: info.masked,
+        clear: () => { setKeyDraft({ ref }); setFailure(undefined) },
+      }
+    }
     return (
       <>
         {!keylessNativeAuth
@@ -693,13 +707,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
             <ApiKeyInput
               t={t}
               value={keyText}
-              {...keyRemoval === undefined && savedCredential ? {
-                saved: {
-                  masked: detected[1].masked,
-                  ...detected[1].writable && soleSavedKey
-                    ? { clear: () => { setKeyDraft({ ref: detected[0] }); setFailure(undefined) } } : {},
-                },
-              } : {}}
+              {...keyRemoval === undefined && savedCredential ? { saved: savedKey(detected[1], detected[0]) } : {}}
               placeholder={keyPlaceholder}
               aria-label={t('keyInput')}
               invalid={shownKeyFailure !== undefined && !keyRequirementQuiet}
@@ -714,7 +722,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
             {shownKeyFailure !== undefined
               && <p className={styles[keyRequirementQuiet ? 'advancedHint' : 'error']}>{t(shownKeyFailure)}</p>}
           </div>}
-        {slots.length === 0 ? null : (
+        {slots.length > 0 && (
           <div className={styles['field']}>
             <span className={styles['fieldLabel']}>{t('savedKeys')}</span>
             <ul className={styles['keySlots']}>

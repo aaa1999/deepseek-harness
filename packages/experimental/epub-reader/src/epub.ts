@@ -4,6 +4,7 @@
  * @module @deepseek-ai/dsh-epub-reader/epub
  */
 
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import { XMLParser } from 'fast-xml-parser'
 import type { TocEntry } from './types.ts'
 
@@ -31,12 +32,17 @@ export interface ParsedEpub {
 /** Files of one EPUB archive, keyed by their interior ZIP path. */
 export type EpubFiles = ReadonlyMap<string, Uint8Array>
 
-/** Error raised for an archive that is not a usable EPUB. */
-export class EpubFormatError extends Error {
+/** Error raised for an archive that is not a usable EPUB; `code` is always `EPUB_BAD_FILE`. */
+export class EpubFormatError extends HarnessError {
   override name = 'EpubFormatError'
+  override readonly code = 'EPUB_BAD_FILE'
 
-  constructor(reason: string) {
-    super(`Invalid EPUB: ${reason}`)
+  /**
+   * @param reason - what the archive lacks; the message prefixes it with `Invalid EPUB: `.
+   * @param options - standard `cause` chaining.
+   */
+  constructor(reason: string, options?: ErrorOptions) {
+    super(`Invalid EPUB: ${reason}`, 'EPUB_BAD_FILE', options)
   }
 }
 
@@ -56,7 +62,8 @@ function decodeText(bytes: Uint8Array): string {
 
 /** First array-or-scalar member of an element that repeats. */
 function listOf<T>(value: T[] | T | undefined): T[] {
-  return value === undefined ? [] : Array.isArray(value) ? value : [value]
+  if (value === undefined) return []
+  return Array.isArray(value) ? value : [value]
 }
 
 /** Attribute or text child of one parsed element, when present. */

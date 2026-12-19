@@ -121,8 +121,9 @@ export class SessionNodeService extends TypertRemoteService {
       : `node-${Date.now()}`
     const requested = resolveAtSeq(input.atSeq)
     using observed = await this.observe(input.sessionId)
-    const boundary = requested ?? latestCompletedPrefixBoundary(observed.events)
-    if (boundary === undefined || observed.events[boundary]?.seq !== boundary) {
+    const stored = await this.readStored(observed)
+    const boundary = requested ?? latestCompletedPrefixBoundary(stored)
+    if (boundary === undefined || stored[boundary]?.seq !== boundary) {
       throw new SessionNodeError(
         `session "${input.sessionId}" has no completed turn to save from`,
         'SESSION_NODE_INVALID_BOUNDARY',
@@ -209,14 +210,15 @@ export class SessionNodeService extends TypertRemoteService {
   async fork(id: SessionNodeId): Promise<ForkNodeResult> {
     const node = this.cache.get(id) ?? this.toNode(id, this.requireRecord(id))
     using observed = await this.observe(node.sessionId)
+    const stored = await this.readStored(observed)
     const boundary = SessionSeq(node.atSeq)
-    if (observed.events[boundary]?.seq !== boundary) {
+    if (stored[boundary]?.seq !== boundary) {
       throw new SessionNodeError(
         `saved boundary ${boundary} no longer exists in session "${node.sessionId}"`,
         'SESSION_NODE_STALE',
       )
     }
-    const seed = buildForkSeed(observed.events, boundary)
+    const seed = buildForkSeed(stored, boundary)
     const workspace = await this.workspaceFor(observed.header)
     const childId = brandString<SessionId>(`session-${randomUUID()}`)
     const composition = await this.composeAgent(observed.header.agentPreset)
@@ -238,6 +240,7 @@ export class SessionNodeService extends TypertRemoteService {
       throw new SessionNodeError(
         `failed to fork from node "${id}": ${error instanceof Error ? error.message : String(error)}`,
         'SESSION_NODE_FORK_FAILED',
+        { cause: error },
       )
     }
     if (workspace !== undefined) {
@@ -252,11 +255,36 @@ export class SessionNodeService extends TypertRemoteService {
       return await this.ctx.sessionQuery.observeSession(sessionId)
     } catch (error) {
       if (error instanceof SessionQueryError && error.code === 'SESSION_QUERY_SESSION_NOT_FOUND') {
-        throw new SessionNodeError(`session "${sessionId}" not found`, 'SESSION_NODE_SESSION_NOT_FOUND')
+        throw new SessionNodeError(`session "${sessionId}" not found`, 'SESSION_NODE_SESSION_NOT_FOUND', { cause: error })
       }
       throw new SessionNodeError(
         `failed to read session "${sessionId}": ${error instanceof Error ? error.message : String(error)}`,
         'SESSION_NODE_SESSION_UNAVAILABLE',
+        { cause: error },
+      )
+    }
+  }
+
+  /**
+   * Read the stored events of one observed session. Only stored events are
+   * fork boundaries; the interrupted-turn closers a cold read appends in
+   * memory are excluded.
+   * @param observed - the observed source session.
+   * @returns its stored events, contiguous from seq 0.
+   * @throws {SessionNodeError} `SESSION_NODE_SESSION_UNAVAILABLE` when the stored events cannot be read.
+   */
+  private async readStored(observed: SessionObservation): Promise<readonly SessionEvent[]> {
+    const sessionId = observed.header.id
+    try {
+      return await observed.data.readEvents(
+        SessionLogOffset(0),
+        observed.persistedEventCount ?? SessionLogOffset(observed.cursor + 1),
+      )
+    } catch (error) {
+      throw new SessionNodeError(
+        `failed to read the stored events of session "${sessionId}": ${error instanceof Error ? error.message : String(error)}`,
+        'SESSION_NODE_SESSION_UNAVAILABLE',
+        { cause: error },
       )
     }
   }
@@ -298,12 +326,12 @@ export class SessionNodeService extends TypertRemoteService {
   }
 
   private requireTable(): KvTable<SessionNodeId, SessionNodeRecord> {
-    if (this.table === undefined) throw new Error('session-node domain is not ready')
+    if (this.table === undefined) throw /* plain-error: A service method ran before the Service.init that assigns the table completed. */ new Error('session-node domain is not ready')
     return this.table
   }
 
   private requireGlobal(): DomainGlobal<SessionNodeDomainState> {
-    if (this.global === undefined) throw new Error('session-node domain is not ready')
+    if (this.global === undefined) throw /* plain-error: A service method ran before the Service.init that assigns the domain global completed. */ new Error('session-node domain is not ready')
     return this.global
   }
 

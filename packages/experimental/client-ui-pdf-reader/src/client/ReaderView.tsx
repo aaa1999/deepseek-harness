@@ -10,7 +10,7 @@ import { outlinePages, pdfTextRenderer } from './pdf/text.ts'
 import { paintHighlights, captureSelection, clearHighlights, mapText, rangeOf, type TextMap } from './anchor.ts'
 import { canvasToBase64Png, cropCanvas, rectFromStroke, strokeIsMeaningful, type StrokePoint, type StrokeRect } from './shot.ts'
 import { NotesColumn } from './NotesColumn.tsx'
-import { COLOR_FILL, HIGHLIGHT_COLORS } from './contract.ts'
+import { COLOR_FILL, HIGHLIGHT_COLORS, PdfReaderPanelError } from './contract.ts'
 import { NS } from './locales.ts'
 import type { PdfReaderInjected, PdfSelectionValue } from './contract.ts'
 import css from './reader.module.css'
@@ -129,20 +129,27 @@ export function ReaderView({
     })
     const afterDocumentOpen = async (doc: PdfDocument, id: string, fallbackTitle: string, metaReported: boolean): Promise<void> => {
       if (!metaReported) {
+        const metadata = await doc.getMetadata().catch(() => null) as { info?: { Title?: unknown } } | null
         try {
-          const metadata = await doc.getMetadata().catch(() => null) as { info?: { Title?: unknown } } | null
           documents.reportMeta(id, {
             title: usableTitle(metadata?.info?.Title) || fallbackTitle,
             pageCount: doc.numPages,
             outline: await outlinePages(doc),
           })
-        } catch { /* the first-open report is best-effort */ }
+        } catch (_unresolvedOutline) {
+          // An outline PDF.js cannot resolve leaves the Host record unreported; the page still renders and the next open reports again.
+        }
       }
+      let thumbnail: HTMLCanvasElement | null = null
       try {
-        const thumbnail = await renderThumbnail(doc, 1, 360, lifetime.signal)
-        const encoded = thumbnail === null ? null : await canvasToBase64Png(thumbnail)
-        if (encoded !== null && !lifetime.signal.aborted) documents.saveCover(id, encoded)
-      } catch { /* a missing thumbnail degrades the shelf only */ }
+        thumbnail = await renderThumbnail(doc, 1, 360, lifetime.signal)
+      } catch (_unloadedCoverPage) {
+        // An open that was aborted, or a first page PDF.js cannot load, stores
+        // no cover; the shelf keeps its fallback glyph and the next open
+        // renders it again.
+      }
+      const encoded = thumbnail === null ? null : await canvasToBase64Png(thumbnail)
+      if (encoded !== null && !lifetime.signal.aborted) documents.saveCover(id, encoded)
       if (!lifetime.signal.aborted) documents.loadAnnotations()
     }
     return () => {
@@ -178,7 +185,7 @@ export function ReaderView({
           } : undefined)
         lifetime.signal.throwIfAborted()
         const context = node.getContext('2d')
-        if (context === null) throw new Error('PDF canvas has no 2d context')
+        if (context === null) throw new PdfReaderPanelError('PDF canvas has no 2d context', 'PDF_READER_CANVAS_UNAVAILABLE')
         node.width = buffer.width
         node.height = buffer.height
         context.drawImage(buffer, 0, 0)
@@ -539,7 +546,7 @@ export function ReaderView({
               />
               : null}
             {shotMode === 'asking' && shotRect !== null && pageSize !== null
-              ? <div
+              && <div
                 className={css.shotAsk} role="dialog" aria-label={t('shot')}
                 style={{ left: `${Math.min(shotRect.x * pageSize.width, pageSize.width - 280)}px`, top: `${Math.min((shotRect.y + shotRect.height) * pageSize.height + 8, Math.max(pageSize.height - 120, 0))}px` }}
               >
@@ -552,29 +559,26 @@ export function ReaderView({
                     if (event.key === 'Enter') { event.preventDefault(); sendShot(question) }
                   }}
                 />
-                {shotCatalog.length > 0
-                  ? <select
-                    className={css.shotModelSelect} value={modelChoice}
-                    aria-label={t('shotModelLabel')}
-                    onChange={(event) => { setModelChoice(event.target.value) }}
-                  >
-                    <option value="">{shotEffective === ''
-                      ? t('followShotSetting')
-                      : t('followShotSettingWith', { selection: shotEffective })}</option>
-                    {shotCatalog.map(entry =>
-                      <option key={`${entry.provider}::${entry.model}`} value={`${entry.provider}::${entry.model}`}>
-                        {`${entry.provider} · ${entry.name}`}
-                      </option>)}
-                  </select>
-                  : null}
+                {shotCatalog.length > 0 && <select
+                  className={css.shotModelSelect} value={modelChoice}
+                  aria-label={t('shotModelLabel')}
+                  onChange={(event) => { setModelChoice(event.target.value) }}
+                >
+                  <option value="">{shotEffective === ''
+                    ? t('followShotSetting')
+                    : t('followShotSettingWith', { selection: shotEffective })}</option>
+                  {shotCatalog.map(entry =>
+                    <option key={`${entry.provider}::${entry.model}`} value={`${entry.provider}::${entry.model}`}>
+                      {`${entry.provider} · ${entry.name}`}
+                    </option>)}
+                </select>}
                 <div className={css.shotActions}>
                   <button type="button" onClick={() => { sendShot('') }}>{t('shotExplain')}</button>
                   <button type="button" onClick={() => { sendShot(TRANSLATE_SHOT_QUESTION) }}>{t('shotTranslate')}</button>
                   <button type="button" className={css.importButtonLike} onClick={() => { sendShot(question) }}>{t('shotSend')}</button>
                   <button type="button" onClick={() => { cancelShot() }}>{t('cancel')}</button>
                 </div>
-              </div>
-              : null}
+              </div>}
           </div>
         </div>
         <button

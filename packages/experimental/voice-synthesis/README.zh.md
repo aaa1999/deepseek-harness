@@ -39,6 +39,8 @@ kind: "package-reference"
 
 `resolve()` 捕获 Provider 实例、文本和语言。`synthesize()` 拒绝已撤销或替换的注册。注册的清理函数先拒绝新请求，再取消已接收的请求并等待 Provider 完成；Provider 必须响应取消。服务不会回退到其他合成器或把文本发送到别处。
 
+路由失败抛出 `VoiceSynthesisError`，其稳定的 `code` 指明失败的步骤，例如 `SYNTHESIS_PROVIDER_UNAVAILABLE` 或 `SYNTHESIS_LANGUAGE_UNSUPPORTED`。服务卸载和注册撤销用同一个类作为取消原因，取消已接收的请求。
+
 `defaultProvider` 与 `language` 是 volatile Config 字段：`configure()` 通过 `settings` 服务把传入的字段写入本插件的 profile 条目，运行中的实例无需重挂载即可读到更新值；保存覆盖值之前使用组合配置默认值。Settings 使用条目配置中的 id（`entry.options.id`）定位条目，不包含 Loader 的 Include 路径。没有 `settings` 或 profile 条目时 `configure()` 失败，并在保存前拒绝所选 Provider 不支持的语言。观察者通过完整 `VoiceSynthesisSnapshot` 接收 Provider 拥有的准备状态；关闭观察者不会取消准备。
 
 </details>

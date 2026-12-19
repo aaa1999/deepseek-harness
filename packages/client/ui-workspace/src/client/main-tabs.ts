@@ -111,9 +111,12 @@ export class MainTabsController {
       .flatMap(entry => entry.options.key === undefined ? [] : [entry.options.key]))
     const panelId = this.ctx.layout.panelInfo.getSnapshot().activePanelId
     const sessionId = this.service.mainSelection.getSnapshot().sessionId
-    const active: MainTab | undefined = panelId !== null
-      ? { kind: 'panel', panelId }
-      : sessionId !== undefined ? { kind: 'session', sessionId } : undefined
+    let active: MainTab | undefined
+    if (panelId !== null) {
+      active = { kind: 'panel', panelId }
+    } else if (sessionId !== undefined) {
+      active = { kind: 'session', sessionId }
+    }
     const previous = this.store.getSnapshot()
     let tabs = previous.tabs.filter(tab => tab.kind === 'session'
       ? sessions.byId[tab.sessionId] !== undefined && !archived.includes(tab.sessionId)
@@ -210,9 +213,8 @@ export class MainTabsController {
     if (index === -1) return
     const neighbour = previous.tabs[index + 1] ?? previous.tabs[index - 1]
     const tabs = previous.tabs.filter((_, i) => i !== index)
-    const activeKey = previous.activeKey === key
-      ? neighbour === undefined ? undefined : keyOf(neighbour)
-      : previous.activeKey
+    let activeKey = previous.activeKey
+    if (previous.activeKey === key) activeKey = neighbour === undefined ? undefined : keyOf(neighbour)
     // Reopen the neighbour before removing the closed tab: the open's
     // synchronous list publication meets a reconcile that still lists the
     // closed tab, so the leaving active view cannot be appended back as an
@@ -236,7 +238,8 @@ export class MainTabsController {
     if (tabs.length === previous.tabs.length) return
     const activeClosed = previous.activeKey !== undefined && closed.has(previous.activeKey)
     const survivor = tabs[0]
-    const activeKey = activeClosed ? (survivor === undefined ? undefined : keyOf(survivor)) : previous.activeKey
+    let activeKey = previous.activeKey
+    if (activeClosed) activeKey = survivor === undefined ? undefined : keyOf(survivor)
     // The survivor opens before the tab list shrinks, for the same reason as
     // in close(): an open publishes the Session list synchronously, and the
     // reconcile it triggers must still see the closing views listed.

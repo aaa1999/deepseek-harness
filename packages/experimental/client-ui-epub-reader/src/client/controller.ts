@@ -7,7 +7,7 @@ import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
 import type {
   Annotation, BookRow, ExplainKind, TocEntry,
 } from '@deepseek-ai/dsh-epub-reader/types'
-import type { EpubSelectionValue } from './contract.ts'
+import { EpubReaderPanelError, type EpubSelectionValue } from './contract.ts'
 import { saveNote } from './notes.ts'
 
 /** Copy one record without a key; dynamic `delete` stays out of the codebase. */
@@ -273,7 +273,7 @@ export class ReaderController {
           else done = true
           this.setStream(id, streamEntry => ({ ...streamEntry, text, model }))
         }
-        if (!done || text === '') throw new Error('The treatment stream ended without text')
+        if (!done || text === '') throw new EpubReaderPanelError('The treatment stream ended without text')
         this.setStream(id, streamEntry => ({ ...streamEntry, text, model, saving: true }))
         const annotation: Annotation = {
           id,

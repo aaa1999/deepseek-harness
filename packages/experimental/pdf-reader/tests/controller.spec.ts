@@ -436,4 +436,11 @@ describe('PdfReaderController', () => {
     await editable.setStorageDirectory('   ')
     expect(applied?.({ dataRoot: 'old', targetLanguage: 'en' })).toEqual({ targetLanguage: 'en' })
   })
+
+  it('fails construction with a coded error when no data root resolves', () => {
+    const ctx = new Context(); roots.push(ctx)
+    expect(() => { new PdfReaderController(ctx, config({ dataRoot: '' })) }).toThrow(
+      expect.objectContaining({ name: 'PdfReaderError', code: 'PDF_READER_STORAGE_UNAVAILABLE' }),
+    )
+  })
 })

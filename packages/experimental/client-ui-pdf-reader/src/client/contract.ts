@@ -1,8 +1,35 @@
-/** Slot and menu faces shared by the PDF reader client modules. */
+/** Slot and menu faces, and the typed failures, shared by the PDF reader client modules. */
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ContextMenuTarget, MenuPoint } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import type { ExplainKind, HighlightColor, ShotRect } from '@deepseek-ai/dsh-pdf-reader/types'
 import type { PdfReaderState } from './controller.ts'
+
+/**
+ * Stable {@link PdfReaderPanelError} codes:
+ * - `PDF_READER_STREAM_ENDED` — a treatment or answer stream closed before its done chunk or without any text; the
+ *   card shows the failure and saves nothing.
+ * - `PDF_READER_ASSET_NOT_BUNDLED` — PDF.js requested a resource the build did not inline; PDF.js rejects that
+ *   resource, so the document degrades or fails to render.
+ * - `PDF_READER_CANVAS_UNAVAILABLE` — the browser returned no 2D context for a fresh canvas; the page shows the failure.
+ */
+export type PdfReaderPanelErrorCode = 'PDF_READER_STREAM_ENDED' | 'PDF_READER_ASSET_NOT_BUNDLED' | 'PDF_READER_CANVAS_UNAVAILABLE'
+
+/** An expected failure of the PDF reader panel that its UI reports; `code` is one of {@link PdfReaderPanelErrorCode}. */
+export class PdfReaderPanelError extends HarnessError {
+  override readonly code: PdfReaderPanelErrorCode
+
+  /**
+   * @param message - the failed step, shown on the card or page it belongs to.
+   * @param code - the failure class consumers route on.
+   * @param options - standard `cause` chaining.
+   */
+  constructor(message: string, code: PdfReaderPanelErrorCode, options?: ErrorOptions) {
+    super(message, code, options)
+    this.name = 'PdfReaderPanelError'
+    this.code = code
+  }
+}
 
 /**
  * The marker palette in toolbar order, mirroring the Host's `HIGHLIGHT_COLORS`

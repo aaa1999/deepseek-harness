@@ -159,19 +159,37 @@ export function TweetPage({ tweet, workspaces, t }: TweetPageProps): ReactNode {
         </div>
       </section>
       <div className={css.feed}>
-        {selection === undefined ? <p className={css.notice}>{t('workspace.noneSelected')}</p>
-          : state.status === 'loading' ? <p className={css.notice}>{t('feed.loading')}</p>
-            : state.status === 'error' ? <p className={css.notice}>{state.errorMessage}</p>
-              : state.posts.length === 0 ? <p className={css.notice}>{t('feed.empty')}</p>
-                : state.posts.map(post => (
-                  <PostCard key={post.id} post={post} tweet={tweet} state={state} t={t} />
-                ))}
+        {feedBody(state, selection, tweet, t)}
         {state.status === 'ready' && state.errorMessage !== null
           ? <p className={css.notice}>{state.errorMessage}</p>
           : null}
       </div>
     </div>
   )
+}
+
+/**
+ * The feed's one body: the first condition that holds wins, in the order no
+ * selected Workspace, loading, failed load, empty feed, then the posts.
+ * @param state - the panel state.
+ * @param selection - the selected Workspace, or undefined when it is not listed.
+ * @param tweet - the panel controller.
+ * @param t - the bound translate function.
+ * @returns the feed body.
+ */
+function feedBody(
+  state: TweetsState,
+  selection: WorkspaceSummary | undefined,
+  tweet: Tweets,
+  t: TranslateNS<typeof NS>,
+): ReactNode {
+  if (selection === undefined) return <p className={css.notice}>{t('workspace.noneSelected')}</p>
+  if (state.status === 'loading') return <p className={css.notice}>{t('feed.loading')}</p>
+  if (state.status === 'error') return <p className={css.notice}>{state.errorMessage}</p>
+  if (state.posts.length === 0) return <p className={css.notice}>{t('feed.empty')}</p>
+  return state.posts.map(post => (
+    <PostCard key={post.id} post={post} tweet={tweet} state={state} t={t} />
+  ))
 }
 
 /** One feed post: the text block, then the separate image grid, then the meta row. */
@@ -183,32 +201,36 @@ function PostCard({ post, tweet, state, t }: {
 }): ReactNode {
   const [confirming, setConfirming] = useState(false)
   const editing = state.editingId === post.id
+  let textBlock: ReactNode = null
+  if (editing) {
+    textBlock = (
+      <div className={css.editBlock}>
+        <textarea
+          className={css.editArea}
+          placeholder={t('post.editPlaceholder')}
+          value={state.editingText}
+          rows={3}
+          onChange={(event) => { tweet.setEditingText(event.target.value) }}
+        />
+        <div className={css.actions}>
+          <button
+            type="button"
+            className={css.action}
+            disabled={state.editingText.trim().length === 0}
+            onClick={() => { void tweet.saveEdit() }}
+          >{t('post.save')}</button>
+          <button type="button" className={css.action} onClick={() => { tweet.cancelEdit() }}>
+            {t('post.cancel')}
+          </button>
+        </div>
+      </div>
+    )
+  } else if (post.text !== '') {
+    textBlock = <PostText post={post} tweet={tweet} expanded={state.expanded.has(post.id)} t={t} />
+  }
   return (
     <article className={css.post}>
-      {editing
-        ? (
-          <div className={css.editBlock}>
-            <textarea
-              className={css.editArea}
-              placeholder={t('post.editPlaceholder')}
-              value={state.editingText}
-              rows={3}
-              onChange={(event) => { tweet.setEditingText(event.target.value) }}
-            />
-            <div className={css.actions}>
-              <button
-                type="button"
-                className={css.action}
-                disabled={state.editingText.trim().length === 0}
-                onClick={() => { void tweet.saveEdit() }}
-              >{t('post.save')}</button>
-              <button type="button" className={css.action} onClick={() => { tweet.cancelEdit() }}>
-                {t('post.cancel')}
-              </button>
-            </div>
-          </div>
-        )
-        : post.text !== '' ? <PostText post={post} tweet={tweet} expanded={state.expanded.has(post.id)} t={t} /> : null}
+      {textBlock}
       {post.images.length > 0 ? <PostImages post={post} tweet={tweet} t={t} /> : null}
       <footer className={css.meta}>
         <PostTime at={post.createdAt} edited={post.updatedAt} t={t} />
@@ -265,15 +287,13 @@ function PostComments({ post, tweet, state, t }: {
           </time>
         </div>
       ))}
-      {post.comments.length > COMMENT_WINDOW
-        ? (
-          <button
-            type="button"
-            className={css.commentToggle}
-            onClick={() => { tweet.toggleCommentExpanded(post.id) }}
-          >{expanded ? t('comment.collapse') : t('comment.expand', { count: post.comments.length })}</button>
-        )
-        : null}
+      {post.comments.length > COMMENT_WINDOW && (
+        <button
+          type="button"
+          className={css.commentToggle}
+          onClick={() => { tweet.toggleCommentExpanded(post.id) }}
+        >{expanded ? t('comment.collapse') : t('comment.expand', { count: post.comments.length })}</button>
+      )}
       <div className={css.commentForm}>
         <input
           className={css.commentInput}
@@ -315,15 +335,13 @@ function PostText({ post, tweet, expanded, t }: {
   return (
     <div className={css.textBlock}>
       <p ref={text} className={expanded ? css.text : css.clamp}>{post.text}</p>
-      {expanded || foldable
-        ? (
-          <button
-            type="button"
-            className={css.toggle}
-            onClick={() => { tweet.toggleExpanded(post.id) }}
-          >{expanded ? t('post.collapse') : t('post.expand')}</button>
-        )
-        : null}
+      {(expanded || foldable) && (
+        <button
+          type="button"
+          className={css.toggle}
+          onClick={() => { tweet.toggleExpanded(post.id) }}
+        >{expanded ? t('post.collapse') : t('post.expand')}</button>
+      )}
     </div>
   )
 }

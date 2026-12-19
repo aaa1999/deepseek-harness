@@ -61,6 +61,15 @@ describe('EpubReaderController', () => {
     await expect(service.importBook('bad.epub', Buffer.from('x').toString('base64'), AbortSignal.timeout(5000))).rejects.toThrow(/EPUB/i)
   })
 
+  it('fails construction with a coded error when no data root resolves', () => {
+    const ctx = new Context(); roots.push(ctx)
+    expect(() => {
+      new EpubReaderController(ctx, {
+        dataRoot: '', maxBookBytes: 50 * 1024 * 1024, targetLanguage: '简体中文', provider: '', model: '', maxOutputTokens: 2048,
+      })
+    }).toThrow(expect.objectContaining({ name: 'EpubReaderError', code: 'EPUB_READER_STORAGE_UNAVAILABLE' }))
+  })
+
   it('saves progress and upserts and deletes annotations by id', async () => {
     const service = controller()
     const row = await service.importBook('sample.epub', fixtureBase64(), AbortSignal.timeout(5000))

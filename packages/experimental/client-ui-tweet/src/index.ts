@@ -13,6 +13,7 @@ import { Buffer } from 'node:buffer'
 import { isAbsolute } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import type {} from '@deepseek-ai/dsh-workspace'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
@@ -66,6 +67,21 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
+/** `TWEET_INVALID_CONFIG`: a plugin configuration value violates a documented constraint; correct the configuration. */
+export type TweetErrorCode =
+  | 'TWEET_INVALID_CONFIG'
+
+/** Typed tweet panel failure outside Remote requests; carries a stable {@link TweetErrorCode}. */
+export class TweetError extends HarnessError {
+  override readonly code: TweetErrorCode
+
+  constructor(message: string, code: TweetErrorCode, options?: ErrorOptions) {
+    super(message, code, options)
+    this.name = 'TweetError'
+    this.code = code
+  }
+}
+
 /** Configuration of the tweet panel. */
 export interface Config {
   /** Absolute folder registered as a Workspace at startup; empty registers nothing, and the folder must exist. */
@@ -81,10 +97,15 @@ export class TweetController extends TypertRemoteService {
 
   static Config: z<Config> = z.object({ workspacePath: z.string().default('') })
 
+  /**
+   * @param ctx - Context registering the `tweet` service.
+   * @param config - resolved plugin configuration.
+   * @throws {TweetError} `TWEET_INVALID_CONFIG` when `workspacePath` is set and not absolute; the plugin then fails to load.
+   */
   constructor(ctx: Context, private readonly config: Config) {
     super(ctx, 'tweet')
     if (config.workspacePath !== '' && !isAbsolute(config.workspacePath)) {
-      throw new Error('tweet: workspacePath must be an absolute directory path when set')
+      throw new TweetError('tweet: workspacePath must be an absolute directory path when set', 'TWEET_INVALID_CONFIG')
     }
   }
 

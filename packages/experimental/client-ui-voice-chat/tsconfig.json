@@ -42,6 +42,9 @@
       "path": "../../typert/protocol"
     },
     {
+      "path": "../../util/error"
+    },
+    {
       "path": "../api-speech-to-text"
     },
     {

@@ -1,9 +1,44 @@
 /** Browser-owned continuous microphone capture with energy endpointing. */
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import { encodeWave } from './wave.ts'
 
-/** Capture failure whose message is localized by the caller. */
-export class RecordingError extends Error {
-  constructor(readonly kind: 'unavailable' | 'permission' | 'empty' | 'cancelled' | 'interrupted' | 'deviceMissing') { super(kind); this.name = 'RecordingError' }
+/**
+ * Every capture failure code, keyed by its condition:
+ * - `VOICE_CHAT_CAPTURE_UNAVAILABLE` — the browser offers no MediaRecorder or no `mediaDevices`; the call cannot start.
+ * - `VOICE_CHAT_CAPTURE_PERMISSION_DENIED` — the user or the browser refused the microphone; grant access and retry.
+ * - `VOICE_CHAT_CAPTURE_EMPTY` — a capture that produced no audio; no path in this package raises it.
+ * - `VOICE_CHAT_CAPTURE_CANCELLED` — the capture was released before or while it started; stop without retrying.
+ * - `VOICE_CHAT_CAPTURE_INTERRUPTED` — the microphone track ended or the recorder failed mid-call; retry the call.
+ * - `VOICE_CHAT_CAPTURE_DEVICE_MISSING` — no microphone satisfies the request, such as a selected device that is gone;
+ *   choose another device.
+ */
+const RECORDING_ERROR_CODES = {
+  unavailable: 'VOICE_CHAT_CAPTURE_UNAVAILABLE',
+  permission: 'VOICE_CHAT_CAPTURE_PERMISSION_DENIED',
+  empty: 'VOICE_CHAT_CAPTURE_EMPTY',
+  cancelled: 'VOICE_CHAT_CAPTURE_CANCELLED',
+  interrupted: 'VOICE_CHAT_CAPTURE_INTERRUPTED',
+  deviceMissing: 'VOICE_CHAT_CAPTURE_DEVICE_MISSING',
+} as const
+
+/** One capture failure condition; the constructor argument of {@link RecordingError}. */
+export type RecordingErrorKind = keyof typeof RECORDING_ERROR_CODES
+
+/** One capture failure code. */
+export type RecordingErrorCode = (typeof RECORDING_ERROR_CODES)[RecordingErrorKind]
+
+/**
+ * Capture failure whose message is localized by the caller: the message is the
+ * {@link kind} and `code` is that kind's `VOICE_CHAT_CAPTURE_*` code.
+ */
+export class RecordingError extends HarnessError {
+  override readonly code: RecordingErrorCode
+
+  constructor(readonly kind: RecordingErrorKind) {
+    super(kind, RECORDING_ERROR_CODES[kind])
+    this.name = 'RecordingError'
+    this.code = RECORDING_ERROR_CODES[kind]
+  }
 }
 
 /** Fixed capture cadence: MediaRecorder emits one chunk per frame. */
