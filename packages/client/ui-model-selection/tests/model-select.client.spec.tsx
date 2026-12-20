@@ -229,7 +229,7 @@ describe('ModelSelect reasoning effort', () => {
   it('keeps the compact Models icon when teamwork is enabled without an icon contribution', () => {
     render(<ModelSelect {...responsiveHooks()} renderSlot={(_name, _owner, options) => options?.fallback ?? null}
       locked={false} available directory={createSnapshotStore(state())} load={vi.fn()} resolveText={resolveText}
-      select={vi.fn()} t={t} team />)
+      select={vi.fn()} t={t} switchKey={switchKeyNoop} team />)
     const trigger = screen.getByRole('button', { name: '选择模型，当前 DeepSeek-V4-Flash · High · Team' })
     expect(trigger.querySelector('[data-icon="dsw-icon-data-outline-regular"]')?.getAttribute('width')).toBe('16')
     expect(trigger.textContent).toBe('DeepSeek-V4-FlashHigh')
@@ -242,7 +242,7 @@ describe('ModelSelect reasoning effort', () => {
       return { ok: true as const, value: undefined }
     })
     const props = { ...responsiveHooks(), renderSlot: renderLabel, locked: false, available: true, directory,
-      load: vi.fn(), resolveText, select, t }
+      load: vi.fn(), resolveText, select, t, switchKey: switchKeyNoop }
     const view = render(<ModelSelect {...props} team />)
     const trigger = screen.getByRole('button', { name: '选择模型，当前 DeepSeek-V4-Flash · High · Team' })
     expect(trigger.title).toBe('DeepSeek-V4-Flash · High · Team')
@@ -265,7 +265,7 @@ describe('ModelSelect reasoning effort', () => {
   it.each(['model', 'provider'])('keeps Team beside the fallback while the selected %s is absent and restores it when the catalog returns', (removed) => {
     const directory = createSnapshotStore(state())
     const props = { ...responsiveHooks(), renderSlot: renderLabel, locked: false, available: true, directory,
-      load: vi.fn(), resolveText, select: vi.fn(), t }
+      load: vi.fn(), resolveText, select: vi.fn(), t, switchKey: switchKeyNoop }
     render(<ModelSelect {...props} team />)
     expect(screen.getByRole('button', { name: '选择模型，当前 DeepSeek-V4-Flash · High · Team' })).toBeTruthy()
     act(() => {
@@ -285,7 +285,7 @@ describe('ModelSelect reasoning effort', () => {
   it('shows Team beside the fallback only after the model directory finishes loading', () => {
     const directory = createSnapshotStore<ModelDirectoryState>(state({ current: null, groups: [], status: 'loading' }))
     render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel} locked={false} available directory={directory}
-      load={vi.fn()} resolveText={resolveText} select={vi.fn()} t={t} team />)
+      load={vi.fn()} resolveText={resolveText} select={vi.fn()} t={t} switchKey={switchKeyNoop} team />)
     const loading = screen.getByRole('button', { name: '正在加载模型…' })
     expect(loading.textContent).toBe('正在加载模型…')
     act(() => { directory.set(state({ current: null, groups: [], routable: false })) })
