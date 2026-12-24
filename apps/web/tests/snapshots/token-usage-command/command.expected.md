@@ -1,0 +1,24 @@
+- tablist "Open views":
+  - tab "Untitled" [selected]:
+    - text: Untitled
+    - button "Close \"Untitled\""
+- button "Manage tabs"
+- banner:
+  - navigation "Session hierarchy": workspace
+  - text: Standard mode
+  - button "Session panel"
+  - button "More actions"
+  - button "Open right sidebar"
+  - tablist:
+    - tab "Chat" [selected]
+    - tab "Trajectory"
+  - button "More conversation views"
+- status: Completed
+- button "Completed in {{duration}}" [disabled]
+- 'button "token-usage Daily token usage over the last 1 day (UTC): Date Input Cache read Cache write Output Total ---------- ----- ---------- ----------- ------ ----- 2026-01-15 1,200 3,600 400 240 5,440"'
+- textbox "Message or run a task, / commands, @ files or sessions"
+- button "Add files or run commands"
+- 'button "Access mode, current: Workspace Write"': Workspace Write
+- button "Select model, current DeepSeek-V4-Flash": DeepSeek-V4-Flash
+- button "Send message" [disabled]
+- button "5.4K tok · Cache hit 69%": 5.4K tokCache hit 69%

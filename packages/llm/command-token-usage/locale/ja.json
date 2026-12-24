@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Token 使用量コマンド",
+    "description": "/token-usage で直近数日の Token 使用量を日別に表示します。"
+  }
+}

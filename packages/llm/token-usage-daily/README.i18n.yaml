@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/llm/token-usage-daily/README.md
+/:
+  en: 10edbe153bbb0e52
+  zh: d0a17221eb74f827
+/deepseek-ai-dsh-token-usage-daily:
+  en: 7d545b431ed78fb2
+  zh: 220d920ce9e43fb4
+/deepseek-ai-dsh-token-usage-daily/summary:
+  en: feda695743d48ca4
+  zh: c0cdfbea15f620cd
+/deepseek-ai-dsh-token-usage-daily/table-of-contents:
+  en: 3460b3e585e0c020
+  zh: 9bf1f1ae2fae4255
+/deepseek-ai-dsh-token-usage-daily/use-this-package:
+  en: 9fd14f98d4fa56dc
+  zh: ccd56fda76e8b82b
+/deepseek-ai-dsh-token-usage-daily/understand-the-implementation:
+  en: fd954e0a690d6653
+  zh: 2461da16ee0fbfc1
+/deepseek-ai-dsh-token-usage-daily/model-experience:
+  en: 215e7ba838619b7b
+  zh: e61c78b7d37628ed
+/deepseek-ai-dsh-token-usage-daily/model-experience/daily-usage-rollup:
+  en: 4bda0db453645274
+  zh: fa198bfb408853bd
+/deepseek-ai-dsh-token-usage-daily/model-experience/daily-usage-rollup/what-the-model-sees:
+  en: 8aadd297d795f204
+  zh: a8e731bfa713154c
+/deepseek-ai-dsh-token-usage-daily/model-experience/daily-usage-rollup/token-effect:
+  en: 4471b32d54479df5
+  zh: a1af796d7a251f43
+/deepseek-ai-dsh-token-usage-daily/model-experience/daily-usage-rollup/kv-cache-effect:
+  en: 93cd6420da2de8c4
+  zh: 79cc64cb6b897ebe
+/deepseek-ai-dsh-token-usage-daily/known-limitations-and-deferred-work:
+  en: baebf42bbab4dc48
+  zh: e62d79f8ac749433
+/deepseek-ai-dsh-token-usage-daily/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 3bb0c20c93f16f98

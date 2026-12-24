@@ -1054,6 +1054,23 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-client-ui-tweet -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-command-token-usage -->
+<a id="deepseek-aidsh-command-token-usage"></a>
+
+## `@deepseek-ai/dsh-command-token-usage`
+
+- `inject`: `commands` · `tokenUsageDaily`
+- `source`: [`packages/llm/command-token-usage/src/index.ts`](../packages/llm/command-token-usage/src/index.ts)
+
+```ts config-catalog
+/** Window shown when the command runs without an argument. */
+export interface Config {
+  /** Days the printed table covers when the day argument is absent. */
+  days: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-command-token-usage -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-compaction-basic -->
 <a id="deepseek-aidsh-compaction-basic"></a>
 
@@ -5782,6 +5799,31 @@ export interface Config {
 export type TokenMeterConfig = Record<string, never>
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-token-meter -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-token-usage-daily -->
+<a id="deepseek-aidsh-token-usage-daily"></a>
+
+## `@deepseek-ai/dsh-token-usage-daily`
+
+- `inject`: `sessionProjections` · `storageDomain` · `sessionQuery` · `sessions` · `typert`
+- `source`: [`packages/llm/token-usage-daily/src/index.ts`](../packages/llm/token-usage-daily/src/index.ts)
+
+```ts config-catalog
+/** Rollup cadence and presentation choices. */
+export interface Config {
+  /** IANA timezone the served `date` keys are computed in; the host's local timezone when absent. */
+  timezone?: string
+  /** Days the Remote view serves and zero-fills, ending today. */
+  historyDays: number
+  /** Usage-bearing events a live Session accumulates before its row is upserted. */
+  writeEveryEvents: number
+  /** Elapsed milliseconds after a live Session's last upsert that let its next usage-bearing event upsert immediately. */
+  writeIntervalMs: number
+  /** Whether startup folds stored Sessions the rollup has never counted. */
+  backfill: boolean
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-token-usage-daily -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-tool-agent-team -->
 <a id="deepseek-aidsh-tool-agent-team"></a>

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Usage quotidien des jetons",
+    "description": "Agrège l'utilisation des jetons par jour sur toutes les sessions, pour la commande /token-usage et la vue de statistiques."
+  }
+}

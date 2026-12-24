@@ -7,6 +7,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { SessionBinding, SessionFace } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -16,6 +17,13 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Type-only: the standard Session props the slot component receives.
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+// Type-only: the Remote access service gating the daily-usage stream.
+import type {} from '@deepseek-ai/dsh-api-remote-access/client'
+// Type-only: the `ctx.remote.tokenUsageDaily` namespace types.
+import type {} from '@deepseek-ai/dsh-token-usage-daily/remote'
+import remoteContribution from '@deepseek-ai/dsh-token-usage-daily/remote'
+import type { TokenUsageDailyView } from '@deepseek-ai/dsh-token-usage-daily/types'
+import { followDailyUsage } from './daily-usage.ts'
 import { de, en, es, fr, ja, NS, pt, ru, zh } from './locales.ts'
 import type { LoadOlderResult, StatsSnapshot } from './stats-contract.ts'
 import { registerStatsDefinitions } from './stats-definition.ts'
@@ -26,8 +34,8 @@ import { StatsView, type StatsViewInjected } from './StatsView.tsx'
 export type { StatsKey } from './locales.ts'
 export type { StatsCall, StatsSnapshot, StatsStepMetrics, StatsTurnMetrics } from './stats-contract.ts'
 
-/** Required services: the conversation slot and view registries, Session paging, and the locale service. */
-export const inject = ['slots', 'sessions', 'uiConversation', 'locale']
+/** Required services: the conversation slot and view registries, Session paging, the locale service, and the Remote gateway. */
+export const inject = ['slots', 'sessions', 'uiConversation', 'locale', 'remote', 'remoteAccess']
 
 
 /** Resolve once the Session window has opened or failed, or the caller cancels. */
@@ -58,12 +66,15 @@ const HOOK = 'stats'
 const PREFERENCES_HOOK = 'preferences'
 
 /**
- * Client plugin body: register the locale dictionaries, the event Definitions,
- * the view target, and the tab itself. Every registration rides the caller's
- * fiber effect, so unloading the plugin removes the tab with it.
+ * Client plugin body: mount the `tokenUsageDaily` Remote, then register the
+ * locale dictionaries, the event Definitions, the view target, and the tab
+ * itself. Every registration rides the caller's fiber effect, so unloading
+ * the plugin removes the tab with it.
  * @param ctx - client root context.
+ * @returns the disposer that withdraws the stream before the Remote.
  */
-export function apply(ctx: Context): void {
+export async function apply(ctx: Context): Promise<() => Promise<void>> {
+  const unmountRemote = await ctx.remote.$mount(remoteContribution)
   // Per-plugin-instance source cache; unloading the plugin drops the map with it.
   const sources = new WeakMap<SessionBinding, ObservableSnapshot<StatsSnapshot>>()
   // One page request per Session binding; Chat/Trajectory may still own the
@@ -72,6 +83,14 @@ export function apply(ctx: Context): void {
   // Browser-wide table preferences: one handle for every Session and every
   // remount of the tab, persisted under a storage key that outlives both.
   const preferences = createStatsPreferences()
+  // One cross-session daily-usage stream serves every mounted view; the section
+  // stays hidden until the namespace is available, access is granted, and the
+  // first frame lands. The follow fiber unwinds before the mounted Remote (the
+  // returned unmount runs last), so the stream never outlives its namespace.
+  const dailyUsage = createSnapshotStore<TokenUsageDailyView | null>(null)
+  const follow = ctx.inject(['remote:tokenUsageDaily', 'remoteAccess'], streamCtx =>
+    streamCtx.remoteAccess.whenAccess('tokenUsageDaily/watch', () => followDailyUsage(streamCtx, dailyUsage)))
+  ctx.effect(() => async () => { await follow.dispose() }, 'client-ui-stats: daily-usage stream')
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, de, es, fr, pt, ru }), 'client-ui-stats: dictionaries')
   // Registration-time text (the tab label) reads through the bound translate as
   // a thunk, so it follows the active locale without re-registration.
@@ -101,7 +120,7 @@ export function apply(ctx: Context): void {
         sources.set(binding, source)
       }
       return {
-        hooks: { [HOOK]: source, [PREFERENCES_HOOK]: preferences },
+        hooks: { [HOOK]: source, [PREFERENCES_HOOK]: preferences, dailyUsage },
         setPreferences: (patch) => { preferences.update((draft) => { Object.assign(draft, patch) }) },
         cancel: () => { lifecycle.abort() },
         loadOlder: (): Promise<LoadOlderResult> => {
@@ -138,4 +157,5 @@ export function apply(ctx: Context): void {
       }
     },
   }, StatsView))
+  return unmountRemote
 }

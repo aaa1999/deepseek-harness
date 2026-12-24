@@ -28,6 +28,10 @@
       "types": "./lib/types/estimate.d.ts",
       "default": "./lib/types/estimate.js"
     },
+    "./usage": {
+      "types": "./lib/types/usage.d.ts",
+      "default": "./lib/types/usage.js"
+    },
     "./locale/*.json": "./locale/*.json"
   },
   "files": [

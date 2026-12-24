@@ -24,6 +24,7 @@ import {
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./snapshots/client-ui-stats-panel', import.meta.url))
 const PANEL_EXPECTED = join(SNAPSHOT_DIR, 'panel.expected.md')
+const DAILY_EXPECTED = join(SNAPSHOT_DIR, 'daily.expected.md')
 const OVERLAY = fileURLToPath(new URL('./client-ui-stats-panel.overlay.yml', import.meta.url))
 const INSTALL_ANCHORS = [
   fileURLToPath(new URL('../../../packages/experimental/client-ui-stats/package.json', import.meta.url)),
@@ -75,9 +76,15 @@ function stream(firstTokenAt: number): AssistantStreamRecord[] {
 
 describe('Statistics view overlay', () => {
   it('mounts the experimental client plugin over the shipped Web surface', () => {
-    expect(profileEntries(OVERLAY)).toEqual([{
-      insert: [{ id: 'ui-client-ui-stats', name: '@deepseek-ai/dsh-experimental-client-ui-stats' }],
-    }])
+    expect(profileEntries(OVERLAY)).toEqual([
+      {
+        id: 'token-usage-daily',
+        config: { timezone: 'UTC', writeEveryEvents: 1, writeIntervalMs: 0, backfill: false },
+      },
+      {
+        insert: [{ id: 'ui-client-ui-stats', name: '@deepseek-ai/dsh-experimental-client-ui-stats' }],
+      },
+    ])
   })
 })
 
@@ -176,6 +183,30 @@ describe('web e2e: Statistics view', () => {
       replacements: [[cells[6]!, '{{ttft}}'], [cells[8]!, '{{tps}}']],
     })
     await compareOrRefreshGolden(PANEL_EXPECTED, snapshot, MODE)
+  }, 60_000)
+
+  it('summarizes today cross-session above the table and expands to the recent UTC days', async () => {
+    onTestFailed(() => saveFailureShot(page, 'web-e2e-client-ui-stats-daily'))
+    const section = page.locator('section[aria-label="Daily usage"]')
+    await section.waitFor({ timeout: 10_000 })
+    const toggle = section.getByRole('button', { name: /Daily usage/ })
+    // Collapsed: the header carries today's total and the grouping timezone.
+    expect(await toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(await section.getByText(/Today \d+(\.\d+)?K/).count()).toBe(1)
+    expect(await section.getByText('Grouped by UTC time').count()).toBe(1)
+    expect(await section.getByRole('table').count()).toBe(0)
+    await toggle.click()
+    const daily = section.getByRole('table')
+    await daily.waitFor({ timeout: 10_000 })
+    const rows = daily.locator('tbody tr')
+    expect(await rows.count()).toBe(7)
+    const cells = await rows.last().locator('td').allInnerTexts()
+    expect(cells[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    // This test runs between the two fixture turns, so today carries the first
+    // settlement's 5,440 tokens.
+    expect(cells[5]).toBe('5.4K')
+    const snapshot = await captureStableAria(page, 'section[aria-label="Daily usage"]', scaffold.workspaceCwd)
+    await compareOrRefreshGolden(DAILY_EXPECTED, snapshot, MODE)
   }, 60_000)
 
   /** Open the Statistics view from the conversation tab row and wait for its table. */
@@ -314,6 +345,6 @@ describe('web e2e: Statistics view', () => {
   }, 60_000)
 
   it.skipIf(MODE === 'record')('keeps the fixture inventory closed', async () => {
-    await assertFixtureInventory(SNAPSHOT_DIR, ['panel.expected.md'])
+    await assertFixtureInventory(SNAPSHOT_DIR, ['panel.expected.md', 'daily.expected.md'])
   })
 })

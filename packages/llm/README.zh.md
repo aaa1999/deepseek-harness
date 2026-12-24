@@ -34,6 +34,8 @@ llm 组提供 harness 的模型调用能力：一个提供方无关的服务，�
 | [`plugin-package-inventory-deepseek/`](plugin-package-inventory-deepseek/README.zh.md) | 为官方 DeepSeek 请求贡献当前启用的 Loader 包清单 | 贡献 `dsh_plugin_packages` |
 | [`llm-retry/`](llm-retry/README.zh.md) | 在持久 agent 步骤边界上按各提供方策略重试失败的模型请求 | 监听 `agent/request-finish` |
 | [`token-meter/`](token-meter/README.zh.md) | 用固定启发式规则从持久会话日志测量请求与上下文压力 | `ctx.tokenMeter` |
+| [`token-usage-daily/`](token-usage-daily/README.zh.md) | 跨全部会话按天聚合 Token 用量，以 `tokenUsageDaily` Remote 提供日窗口 | `ctx.tokenUsageDaily` |
+| [`command-token-usage/`](command-token-usage/README.zh.md) | 通过 `/token-usage` 打印每日用量表格 | 注册 `/token-usage` |
 
 -----
 

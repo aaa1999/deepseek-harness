@@ -186,6 +186,16 @@ export const zh = {
   'steps.filter': '只看 {tool}',
   'steps.clear': '取消筛选',
   'steps.matched': '{count} 步用到 {tool}',
+  'daily.title': '每日用量',
+  'daily.today': '今日 {total}',
+  'daily.today.title': '今天跨全部会话的合计 {total} tokens',
+  'daily.date': '日期',
+  'daily.input': '输入',
+  'daily.cacheRead': '缓存读',
+  'daily.cacheWrite': '缓存写',
+  'daily.output': '输出',
+  'daily.total': '合计',
+  'daily.timezone': '按 {timezone} 时区分组',
 } as const
 
 /** The performance dictionary key union. */
@@ -384,6 +394,16 @@ export const en: Record<StatsKey, string> = {
   'steps.filter': 'Only {tool}',
   'steps.clear': 'Clear filter',
   'steps.matched': '{count} steps used {tool}',
+  'daily.title': 'Daily usage',
+  'daily.today': 'Today {total}',
+  'daily.today.title': 'Today’s total across all sessions: {total} tokens',
+  'daily.date': 'Date',
+  'daily.input': 'Input',
+  'daily.cacheRead': 'Cache read',
+  'daily.cacheWrite': 'Cache write',
+  'daily.output': 'Output',
+  'daily.total': 'Total',
+  'daily.timezone': 'Grouped by {timezone} time',
 }
 
 /** Japanese dictionary, checked complete against the Chinese source of truth. */
@@ -569,6 +589,16 @@ export const ja: Record<StatsKey, string> = {
   'steps.filter': '{tool} のみ',
   'steps.clear': '絞り込みを解除',
   'steps.matched': '{count} ステップが {tool} を使用',
+  'daily.title': '毎日の使用量',
+  'daily.today': '今日 {total}',
+  'daily.today.title': '全セッションの今日の合計 {total} tokens',
+  'daily.date': '日付',
+  'daily.input': '入力',
+  'daily.cacheRead': 'キャッシュ読み取り',
+  'daily.cacheWrite': 'キャッシュ書き込み',
+  'daily.output': '出力',
+  'daily.total': '合計',
+  'daily.timezone': '{timezone} のタイムゾーンで集計',
 }
 
 /** Spanish dictionary. */
@@ -751,6 +781,16 @@ export const es: Record<StatsKey, string> = {
   'steps.filter': 'Solo {tool}',
   'steps.clear': 'Quitar filtro',
   'steps.matched': '{count} pasos usaron {tool}',
+  'daily.title': 'Uso diario',
+  'daily.today': 'Hoy {total}',
+  'daily.today.title': 'Total de hoy en todas las sesiones: {total} tokens',
+  'daily.date': 'Fecha',
+  'daily.input': 'Entrada',
+  'daily.cacheRead': 'Lectura de caché',
+  'daily.cacheWrite': 'Escritura de caché',
+  'daily.output': 'Salida',
+  'daily.total': 'Total',
+  'daily.timezone': 'Agrupado por la zona horaria {timezone}',
 }
 
 /** French dictionary. */
@@ -933,6 +973,16 @@ export const fr: Record<StatsKey, string> = {
   'steps.filter': 'Uniquement {tool}',
   'steps.clear': 'Effacer le filtre',
   'steps.matched': '{count} étapes ont utilisé {tool}',
+  'daily.title': 'Usage quotidien',
+  'daily.today': 'Aujourd’hui {total}',
+  'daily.today.title': 'Total du jour sur toutes les sessions : {total} tokens',
+  'daily.date': 'Date',
+  'daily.input': 'Entrée',
+  'daily.cacheRead': 'Lecture du cache',
+  'daily.cacheWrite': 'Écriture du cache',
+  'daily.output': 'Sortie',
+  'daily.total': 'Total',
+  'daily.timezone': 'Groupé par fuseau {timezone}',
 }
 
 /** German dictionary. */
@@ -1115,6 +1165,16 @@ export const de: Record<StatsKey, string> = {
   'steps.filter': 'Nur {tool}',
   'steps.clear': 'Filter löschen',
   'steps.matched': '{count} Schritte haben {tool} verwendet',
+  'daily.title': 'Tägliche Nutzung',
+  'daily.today': 'Heute {total}',
+  'daily.today.title': 'Heutige Summe über alle Sitzungen: {total} Tokens',
+  'daily.date': 'Datum',
+  'daily.input': 'Eingabe',
+  'daily.cacheRead': 'Cache-Lesen',
+  'daily.cacheWrite': 'Cache-Schreiben',
+  'daily.output': 'Ausgabe',
+  'daily.total': 'Gesamt',
+  'daily.timezone': 'Gruppiert nach Zeitzone {timezone}',
 }
 
 /** Russian dictionary. */
@@ -1297,6 +1357,16 @@ export const ru: Record<StatsKey, string> = {
   'steps.filter': 'Только {tool}',
   'steps.clear': 'Сбросить фильтр',
   'steps.matched': 'Шагов с {tool}: {count}',
+  'daily.title': 'Ежедневное использование',
+  'daily.today': 'Сегодня {total}',
+  'daily.today.title': 'Итого за сегодня по всем сессиям: {total} токенов',
+  'daily.date': 'Дата',
+  'daily.input': 'Ввод',
+  'daily.cacheRead': 'Чтение кеша',
+  'daily.cacheWrite': 'Запись кеша',
+  'daily.output': 'Вывод',
+  'daily.total': 'Всего',
+  'daily.timezone': 'Группировка по часовому поясу {timezone}',
 }
 
 /** Portuguese dictionary. */
@@ -1479,4 +1549,14 @@ export const pt: Record<StatsKey, string> = {
   'steps.filter': 'Apenas {tool}',
   'steps.clear': 'Limpar filtro',
   'steps.matched': '{count} etapas usaram {tool}',
+  'daily.title': 'Uso diário',
+  'daily.today': 'Hoje {total}',
+  'daily.today.title': 'Total de hoje em todas as sessões: {total} tokens',
+  'daily.date': 'Data',
+  'daily.input': 'Entrada',
+  'daily.cacheRead': 'Leitura de cache',
+  'daily.cacheWrite': 'Escrita de cache',
+  'daily.output': 'Saída',
+  'daily.total': 'Total',
+  'daily.timezone': 'Agrupado pelo fuso horário {timezone}',
 }

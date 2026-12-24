@@ -391,6 +391,15 @@
     - id: token-meter
       name: '@deepseek-ai/dsh-token-meter'
 
+    # Cross-session daily usage rollup over every Session's hour-bucketed
+    # projection snapshots; the `tokenUsageDaily` Remote serves day windows.
+    - id: token-usage-daily
+      name: '@deepseek-ai/dsh-token-usage-daily'
+
+    # Human `/token-usage`: prints the daily usage table from the rollup.
+    - id: command-token-usage
+      name: '@deepseek-ai/dsh-command-token-usage'
+
     - id: compaction-basic
       name: '@deepseek-ai/dsh-compaction-basic'
 

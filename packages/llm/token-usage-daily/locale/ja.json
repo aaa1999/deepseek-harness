@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "毎日の Token 使用量",
+    "description": "すべてのセッションの Token 使用量を日別に集計し、/token-usage コマンドと統計ビューで参照します。"
+  }
+}

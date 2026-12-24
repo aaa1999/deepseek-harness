@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Commande d'usage des jetons",
+    "description": "Affiche l'usage quotidien des jetons des derniers jours via /token-usage."
+  }
+}

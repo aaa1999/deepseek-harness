@@ -1377,3 +1377,80 @@
     padding: 6px 12px;
   }
 }
+
+.daily {
+  margin-bottom: 8px;
+  padding: 8px 0 4px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+}
+
+.dailyToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  font: var(--dsw-font-xxs-12);
+}
+
+.dailyToggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.dailyTitle {
+  font-weight: 500;
+}
+
+.dailyToday {
+  margin-left: auto;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dailyTable {
+  width: 100%;
+  margin-top: 4px;
+  border-collapse: collapse;
+  font: var(--dsw-font-xxs-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.dailyTh,
+.dailyThLeft {
+  padding: 4px 8px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-tertiary);
+  font-weight: 500;
+}
+
+.dailyTh {
+  text-align: right;
+}
+
+.dailyThLeft {
+  text-align: left;
+}
+
+.dailyTd,
+.dailyTdLeft {
+  padding: 4px 8px;
+}
+
+.dailyTd {
+  text-align: right;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.dailyTdLeft {
+  color: var(--dsw-alias-label-primary);
+}
+
+.dailyTimezone {
+  padding: 4px 0;
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-xxxs-11);
+}

@@ -1,0 +1,10 @@
+# Deterministic /token-usage golden: the rollup groups in UTC, upserts every
+# usage-bearing event immediately, and skips the startup backfill the empty
+# scaffold does not need.
+- id: token-usage-daily
+  config:
+    timezone: UTC
+    historyDays: 30
+    writeEveryEvents: 1
+    writeIntervalMs: 0
+    backfill: false

@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AttachmentId, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment/types'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
+import type { TokenUsageDailyView } from '@deepseek-ai/dsh-token-usage-daily/types'
 import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import { StatsView } from '../src/client/StatsView.tsx'
 import { COLUMNS, turnRows } from '../src/client/StatsTable.tsx'
@@ -268,6 +269,7 @@ function mount(
     useStats,
     usePreferences: preferenceStore.use,
     setPreferences: preferenceStore.setPreferences,
+    useDailyUsage: bindSnapshotSelector(createSnapshotStore<TokenUsageDailyView | null>(null)),
     t,
     loadOlder,
     // The real loader prepares a page; these views publish it as they receive it.
@@ -497,6 +499,7 @@ describe('remembered footer choices', () => {
       useStats: bindSnapshotSelector(createSnapshotStore<StatsSnapshot>(snapshot)),
       usePreferences: stored.use,
       setPreferences: stored.setPreferences,
+      useDailyUsage: bindSnapshotSelector(createSnapshotStore<TokenUsageDailyView | null>(null)),
       t,
       loadOlder: async () => 'exhausted',
       loadImage: async () => 'blob:image',
@@ -628,6 +631,7 @@ describe('older history', () => {
       useStats: bindSnapshotSelector(createSnapshotStore<StatsSnapshot>(twoTurns())),
       usePreferences: mountPreferences().use,
       setPreferences: () => {},
+      useDailyUsage: bindSnapshotSelector(createSnapshotStore<TokenUsageDailyView | null>(null)),
       t,
       loadOlder,
       // An invalidated page publishes nothing, so no row will arrive for it.

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Token 用量命令",
+    "description": "通过 /token-usage 查看最近数天的每日 Token 用量汇总。"
+  }
+}

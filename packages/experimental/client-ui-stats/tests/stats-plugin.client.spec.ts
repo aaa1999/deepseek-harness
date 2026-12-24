@@ -204,6 +204,10 @@ async function mountPlugin(): Promise<PluginBench> {
   }
   ctx.provide('sessions', { binding: (id: SessionId) => (id === SID ? sessionBinding : undefined) } as never)
   ctx.provide('locale', { register: localeRegister, bind: () => makeTranslate(zh) } as never)
+  // The daily-usage stream waits for a namespace this bench never provides;
+  // only the Remote mount itself is exercised.
+  ctx.provide('remote', { $mount: vi.fn(async () => async () => {}) } as never)
+  ctx.provide('remoteAccess', { whenAccess: (_endpoint: string, start: () => void) => { start() } } as never)
   ctx.provide('uiConversation', {
     binding,
     imageUrl,
@@ -439,7 +443,7 @@ describe('browser plugin registration', () => {
     expect(bench.events.map(definition => definition.kind)).toEqual([
       'stats-step', 'stats-prompt', 'stats-turn-end', 'stats-code-mode', 'stats-compaction', 'stats-event',
     ])
-    expect(clientInject).toEqual(['slots', 'sessions', 'uiConversation', 'locale'])
+    expect(clientInject).toEqual(['slots', 'sessions', 'uiConversation', 'locale', 'remote', 'remoteAccess'])
     expect(bench.views).toEqual([statsViewDefinition])
     expect(bench.entries()).toHaveLength(1)
     const registered = bench.entries()[0]!

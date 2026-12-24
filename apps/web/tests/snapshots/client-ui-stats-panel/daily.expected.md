@@ -1,0 +1,62 @@
+- region "Daily usage":
+  - button "Daily usage Today 5.4K" [expanded]
+  - table "Daily usage":
+    - rowgroup:
+      - row "Date Input Cache read Cache write Output Total":
+        - columnheader "Date"
+        - columnheader "Input"
+        - columnheader "Cache read"
+        - columnheader "Cache write"
+        - columnheader "Output"
+        - columnheader "Total"
+    - rowgroup:
+      - row "2026-01-09 0.00K 0.00K 0.00K 0.00K 0.00K":
+        - cell "2026-01-09"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+      - row "2026-01-10 0.00K 0.00K 0.00K 0.00K 0.00K":
+        - cell "2026-01-10"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+      - row "2026-01-11 0.00K 0.00K 0.00K 0.00K 0.00K":
+        - cell "2026-01-11"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+      - row "2026-01-12 0.00K 0.00K 0.00K 0.00K 0.00K":
+        - cell "2026-01-12"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+      - row "2026-01-13 0.00K 0.00K 0.00K 0.00K 0.00K":
+        - cell "2026-01-13"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+      - row "2026-01-14 0.00K 0.00K 0.00K 0.00K 0.00K":
+        - cell "2026-01-14"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+        - cell "0.00K"
+      - row "2026-01-15 1.2K 3.6K 0.40K 0.24K 5.4K":
+        - cell "2026-01-15"
+        - cell "1.2K"
+        - cell "3.6K"
+        - cell "0.40K"
+        - cell "0.24K"
+        - cell "5.4K"
+  - text: Grouped by UTC time

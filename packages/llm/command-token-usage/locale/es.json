@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Comando de uso de tokens",
+    "description": "Muestra el uso diario de tokens de los últimos días mediante /token-usage."
+  }
+}

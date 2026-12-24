@@ -1,0 +1,40 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/llm/command-token-usage/README.md
+/:
+  en: 9d40674a65eed624
+  zh: 045ef8885243ecd4
+/deepseek-ai-dsh-command-token-usage:
+  en: 07de6d8d0b7cd4f2
+  zh: fda330154a38d3c3
+/deepseek-ai-dsh-command-token-usage/summary:
+  en: 6058de53683df702
+  zh: b94279a118082595
+/deepseek-ai-dsh-command-token-usage/table-of-contents:
+  en: d7fbbba70852c433
+  zh: ad90fa3ca971b11c
+/deepseek-ai-dsh-command-token-usage/use-this-package:
+  en: d3ba2b13dc1a78e2
+  zh: 81b6b4445379d795
+/deepseek-ai-dsh-command-token-usage/model-experience:
+  en: 215e7ba838619b7b
+  zh: e61c78b7d37628ed
+/deepseek-ai-dsh-command-token-usage/model-experience/human-token-usage-readout:
+  en: 3b3f5ea7843e4813
+  zh: f20ceb8f38593d71
+/deepseek-ai-dsh-command-token-usage/model-experience/human-token-usage-readout/what-the-model-sees:
+  en: 43b8493016b170e6
+  zh: 0cb65b762c8dd3b1
+/deepseek-ai-dsh-command-token-usage/model-experience/human-token-usage-readout/token-effect:
+  en: 0939c0244423c8ac
+  zh: cad769dc4d05fe86
+/deepseek-ai-dsh-command-token-usage/model-experience/human-token-usage-readout/kv-cache-effect:
+  en: ccc09d4feab567ad
+  zh: b59898ba83d411b6
+/deepseek-ai-dsh-command-token-usage/known-limitations-and-deferred-work:
+  en: 0c1c7e59511311e0
+  zh: f86dc4fccaa73340
+/deepseek-ai-dsh-command-token-usage/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 3bb0c20c93f16f98

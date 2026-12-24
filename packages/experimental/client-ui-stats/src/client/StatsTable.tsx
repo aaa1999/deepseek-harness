@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+import type { TokenUsageDailyView } from '@deepseek-ai/dsh-token-usage-daily/types'
 import { HoverCard, ImageLightbox, MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ConvViewProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -99,6 +100,8 @@ export interface StatsViewInjected {
     stats: ObservableSnapshot<StatsSnapshot>
     /** Browser-wide table preferences; InjectFace exposes them as `usePreferences`. */
     preferences: ObservableSnapshot<StatsPreferences>
+    /** Cross-session daily usage; InjectFace exposes it as `useDailyUsage`. */
+    dailyUsage: ObservableSnapshot<TokenUsageDailyView | null>
   }
   /**
    * Store one table preference for every Session and the next page load.

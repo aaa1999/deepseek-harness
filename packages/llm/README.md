@@ -34,6 +34,8 @@ The llm group provides the harness's model-call capability: one provider-neutral
 | [`plugin-package-inventory-deepseek/`](plugin-package-inventory-deepseek/README.md) | Contributes the active Loader package inventory to official DeepSeek requests | contributes `dsh_plugin_packages` |
 | [`llm-retry/`](llm-retry/README.md) | Retries failed model requests under each provider's policy at durable agent-step boundaries | listens to `agent/request-finish` |
 | [`token-meter/`](token-meter/README.md) | Measures request and context pressure from the durable session log with a fixed heuristic | `ctx.tokenMeter` |
+| [`token-usage-daily/`](token-usage-daily/README.md) | Aggregates day-grouped token usage across every session and serves it as the `tokenUsageDaily` Remote | `ctx.tokenUsageDaily` |
+| [`command-token-usage/`](command-token-usage/README.md) | Prints the `/token-usage` daily usage table from the rollup | registers `/token-usage` |
 
 -----
 

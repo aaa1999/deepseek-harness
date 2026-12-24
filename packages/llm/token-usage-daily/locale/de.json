@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tägliche Token-Nutzung",
+    "description": "Fasst die Token-Nutzung tageweise über alle Sitzungen zusammen, für den /token-usage-Befehl und die Statistikansicht."
+  }
+}

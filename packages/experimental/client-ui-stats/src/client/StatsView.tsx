@@ -5,6 +5,7 @@ import {
   type ReactElement, type UIEvent,
 } from 'react'
 import { IconChevronDownOutlineRegular, SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { DailyUsageSection } from './DailyUsageSection.tsx'
 import type { LoadOlderResult } from './stats-contract.ts'
 import { aggregateTotals, turnContext, type ContextMode } from './stats-aggregate.ts'
 import { isNumber } from './stats-usage.ts'
@@ -127,9 +128,11 @@ function pickPreferences(preferences: StatsPreferences): Pick<ViewState, keyof S
 export function StatsView(props: StatsViewProps): ReactElement {
   const {
     useStats, usePreferences, setPreferences, t, loadOlder, consumeOlder, loadImage, useProjection, cancel,
+    useDailyUsage,
   } = props
   const snapshot = useStats(value => value)
   const preferences = usePreferences(value => value)
+  const dailyUsage = useDailyUsage(value => value)
   // Every mount opens with the remembered footer choices, and a later change on
   // the stored side (another tab, a profile load) reaches this view too.
   const [view, setView] = useState<ViewState>(() => ({
@@ -371,6 +374,7 @@ export function StatsView(props: StatsViewProps): ReactElement {
             </button>
           </div>
         ) : null}
+        <DailyUsageSection view={dailyUsage} t={t} />
         {turns.length === 0 ? (
           <div className={css.empty}>{t('empty')}</div>
         ) : (

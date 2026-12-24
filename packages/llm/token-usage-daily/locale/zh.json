@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "每日 Token 用量",
+    "description": "跨会话按天汇总 Token 用量，供 /token-usage 命令与统计界面读取。"
+  }
+}

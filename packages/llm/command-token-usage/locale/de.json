@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Token-Nutzungsbefehl",
+    "description": "Zeigt die tägliche Token-Nutzung der letzten Tage über /token-usage an."
+  }
+}
