@@ -8,7 +8,7 @@ import { makeTranslate, workspaceSnapshot } from '@deepseek-ai/dsh-client-test-r
 import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
+import type { EnvironmentId, WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import type { RemoteResult } from '@deepseek-ai/dsh-api-remotes/client'
 import type { SessionNode, SessionNodeId } from '@deepseek-ai/dsh-session-node/client'
@@ -109,6 +109,7 @@ function scopeHooks({
       ? []
       : [{
         workspaceId: brandString<WorkspaceId>(workspaceId),
+        defaultEnvironmentId: brandString<EnvironmentId>('environment-current'),
         path: '/tmp/current',
         title: 'Current',
         sessionIds: [currentSessionId],

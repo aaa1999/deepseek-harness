@@ -148,7 +148,11 @@ export class TweetController extends TypertRemoteService {
     }
     try {
       const workspace = await this.ctx.workspaceRegistry.create(path)
-      return { workspaceId: workspace.id, path: workspace.path, title: workspace.title }
+      return {
+        workspaceId: workspace.id,
+        path: this.ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId),
+        title: workspace.title,
+      }
     } catch (error) {
       throw new RemoteError(
         'tweet/workspace-open-failed',

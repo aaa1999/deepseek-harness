@@ -5,14 +5,16 @@
  */
 
 import { join } from 'node:path'
-import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
+import type { EnvironmentId, WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import { OBJECT_NAME_PATTERN } from './records.ts'
 
 /** The registry face the admission needs; the real `ctx.workspaceRegistry` satisfies it. */
 export interface WorkspaceLookup {
   /** Registry read of one Workspace entity. */
-  get(id: WorkspaceId): { readonly path: string } | undefined
+  get(id: WorkspaceId): { readonly defaultEnvironmentId: EnvironmentId } | undefined
+  /** Environment directories of the registry. */
+  readonly environments: { mainDirectory(id: EnvironmentId): string }
 }
 
 /** Directory segments of the data root inside a Workspace. */
@@ -34,7 +36,7 @@ export function admitDataRoot(registry: WorkspaceLookup, workspaceId: WorkspaceI
       { workspaceId },
     )
   }
-  return join(workspace.path, ...DATA_SEGMENTS)
+  return join(registry.environments.mainDirectory(workspace.defaultEnvironmentId), ...DATA_SEGMENTS)
 }
 
 /**

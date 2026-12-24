@@ -36,23 +36,30 @@ const WS_CONFIGURED = WorkspaceId('ws-configured')
 async function mountController(ids: readonly WorkspaceIdType[], config: { workspacePath: string }): Promise<TweetController> {
   registryCreates.length = 0
   const byId = new Map<WorkspaceIdType, string>()
+  const envDirectory = new Map<string, string>()
+  const envOf = (id: WorkspaceIdType): string => `environment-${String(id)}`
   for (const id of ids) {
     const dir = await mkdtemp(join(tmpdir(), 'tweet-spec-'))
     workspaceDirs.push(dir)
     byId.set(id, dir)
+    envDirectory.set(envOf(id), dir)
   }
   const ctx = new Context()
   roots.push(ctx)
   ctx.provide('workspaceRegistry', {
     get: (id: WorkspaceIdType) => {
       const path = byId.get(id)
-      return path === undefined ? undefined : { path }
+      return path === undefined ? undefined : { defaultEnvironmentId: envOf(id) }
+    },
+    environments: {
+      mainDirectory: (environmentId: string) => envDirectory.get(environmentId),
     },
     create: async (path: string) => {
       if (!existsSync(path)) throw new Error(`no such directory: ${path}`)
       registryCreates.push(path)
       byId.set(WS_CONFIGURED, path)
-      return { id: WS_CONFIGURED, path, title: 'configured' }
+      envDirectory.set(envOf(WS_CONFIGURED), path)
+      return { id: WS_CONFIGURED, defaultEnvironmentId: envOf(WS_CONFIGURED), title: 'configured' }
     },
   } as never)
   await ctx.plugin(TweetController, config)

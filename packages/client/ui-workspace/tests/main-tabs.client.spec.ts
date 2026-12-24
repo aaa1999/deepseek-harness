@@ -146,7 +146,11 @@ class FakeMainPanels {
 
 class FakeWorkspaces implements IWorkspaces {
   readonly list: MutableSource<WorkspaceSnapshot>
+  declare readonly environments: IWorkspaces['environments']
   declare readonly create: IWorkspaces['create']
+  declare readonly updateEnvironment: IWorkspaces['updateEnvironment']
+  declare readonly unavailableDirectories: IWorkspaces['unavailableDirectories']
+  declare readonly checkResources: IWorkspaces['checkResources']
   declare readonly rename: IWorkspaces['rename']
   declare readonly delete: IWorkspaces['delete']
   declare readonly initializeDefault: IWorkspaces['initializeDefault']
@@ -199,6 +203,7 @@ async function bench(options: BenchOptions = {}) {
   const service = new UiWorkspaceService(
     ctx, { pick: vi.fn(), list: vi.fn(), createDirectory: vi.fn() }, workspaces, sessions,
     { pinSessionOrder: vi.fn(), placeForkOrder: vi.fn() }, vi.fn(), createSnapshotStore<number | undefined>(10),
+    vi.fn(),
   )
   const controller = new MainTabsController(ctx, service, sessions, workspaces)
   ctx.effect(() => controller.start(), 'main-tabs spec')

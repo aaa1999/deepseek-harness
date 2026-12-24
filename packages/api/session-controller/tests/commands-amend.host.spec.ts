@@ -69,6 +69,7 @@ async function amendHarness(status: 'idle' | 'running', owned = false): Promise<
     ctx,
     steer: vi.fn(),
     followup,
+    wake: vi.fn(),
     cancel: vi.fn(),
   } satisfies Agent
   await registerTestAgent(ctx, agent)

@@ -18,7 +18,7 @@ import { installModelSelection } from '@deepseek-ai/dsh-agent'
 import type { AgentOptions, AgentSetup } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
-import { buildForkSeed, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
+import { SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
 import { SessionQueryError } from '@deepseek-ai/dsh-session-query'
 import type { SessionObservation } from '@deepseek-ai/dsh-session-query'
@@ -218,21 +218,19 @@ export class SessionNodeService extends TypertRemoteService {
         'SESSION_NODE_STALE',
       )
     }
-    const seed = buildForkSeed(stored, boundary)
     const workspace = await this.workspaceFor(observed.header)
     const childId = brandString<SessionId>(`session-${randomUUID()}`)
     const composition = await this.composeAgent(observed.header.agentPreset)
     const agentOptions = this.agentOptions()
     try {
-      await this.ctx.agents.create({
-        sessionId: childId,
-        seed,
-        inheritedEventCount: SessionLogOffset(boundary + 1),
+      const child = await observed.data.fork(childId, {
+        at: boundary,
         meta: {
           ...(observed.header.cwd === undefined ? {} : { cwd: observed.header.cwd }),
-          isSeeded: true,
           ...(composition.agentPreset === undefined ? {} : { agentPreset: composition.agentPreset }),
         },
+      })
+      await this.ctx.agents.createFromData(child, {
         ...(agentOptions === undefined ? {} : { agentOptions }),
         setup: composition.setup,
       })
